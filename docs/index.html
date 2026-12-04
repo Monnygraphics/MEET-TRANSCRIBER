@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Meet Transcriber: offline meeting transcripts for Windows</title><meta name="description" content="Records your microphone and what you hear, transcribes on your own computer and saves a text file. No account and no upload.">
+<meta property="og:title" content="Local Meet Transcriber: offline meeting transcripts for Windows"><meta property="og:description" content="Records your microphone and what you hear, transcribes on your own computer and saves a text file. No account and no upload.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0d0f;--panel:#15171b;--line:#272a31;--text:#f1efea;--dim:#a6a8ae;--gold:#f2a93a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:17px/1.65 Archivo,system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-size:15px;gap:16px}
+nav a{text-decoration:none;color:var(--dim)} nav a:hover{color:var(--text)} nav strong{color:var(--text)}
+header{padding:56px 0 40px}
+.tag{color:var(--gold);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(38px,6.4vw,70px);line-height:1.04;letter-spacing:-.025em;margin:14px 0 20px;max-width:15ch;font-weight:800}
+h2{font-size:28px;letter-spacing:-.01em;margin-bottom:20px}
+.lead{font-size:20px;color:var(--dim);max-width:58ch}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-block;padding:15px 26px;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid var(--line)}
+.btn.main{background:var(--gold);border-color:var(--gold);color:#17120a}
+.btn:hover{filter:brightness(1.12)} :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.note{margin-top:14px;font-size:14px;color:var(--dim)}
+.shot{margin:20px 0 10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+.shot img{display:block;width:100%;height:auto}
+.shot.phone{max-width:360px;margin-left:auto;margin-right:auto;border-radius:28px}
+.shot.small{max-width:360px}
+section{padding:52px 0;border-top:1px solid var(--line);margin-top:36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;min-width:0}
+.card h3{font-size:19px;margin-bottom:8px} .card p{color:var(--dim);font-size:16px}
+ol{padding-left:22px;max-width:68ch} li{margin-bottom:10px}
+code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.9em;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--dim);font-size:14px;margin-top:20px}
+a.card{text-decoration:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
+a.card:hover{border-color:var(--gold)}
+a.card .pic{aspect-ratio:16/10;overflow:hidden;background:#101215;border-bottom:1px solid var(--line)}
+a.card .pic img{width:100%;height:100%;object-fit:cover;object-position:top}
+a.card .pic.fit img{object-fit:contain;padding:12px}
+a.card .body{padding:20px 22px 24px}
+</style></head><body><div class="wrap"><nav><a href="https://monnygraphics.github.io/projects/"><strong>Bethwel Monny</strong> / projects</a><a href="https://github.com/Monnygraphics">GitHub</a></nav><header><div class="tag">Free Windows app</div><h1>Transcribe meetings without the cloud</h1><p class="lead">Records your microphone and what you hear, transcribes on your own computer and saves a text file. No account and no upload.</p>
+<div class="btns"><a class="btn main" href="https://github.com/Monnygraphics/MEET-TRANSCRIBER/releases/latest/download/MeetTranscriber_Setup.exe">Download for Windows</a><a class="btn" href="https://github.com/Monnygraphics/MEET-TRANSCRIBER">Source code</a></div><p class="note">Windows. The installer is about 760 MB because the speech models are inside it. MIT licence.</p></header><div class="shot "><img src="screenshot.png" alt="Local Meet Transcriber main window"></div>
+<section><h2>What it does</h2><div class="grid"><div class="card"><h3>One hotkey</h3><p>Ctrl+Alt+R starts and stops recording from anywhere.</p></div><div class="card"><h3>Both sides</h3><p>Captures system audio and your microphone.</p></div><div class="card"><h3>Stays on your PC</h3><p>Speech recognition runs on your processor.</p></div><div class="card"><h3>Exports</h3><p>Text is saved automatically. SRT and audio when you want them.</p></div></div></section>
+<section><h2>Install it</h2><ol><li>Download the installer and run it.</li><li>If Windows warns about an unknown publisher, choose More info, then Run anyway. The app is not code signed.</li><li>Open Local Meet Transcriber from the Start menu and press the hotkey.</li></ol></section>
+<section><h2>Good to know</h2><p class="lead">Tell people before you record them, and check the law where you are.</p></section>
+<footer>Made by Bethwel Monny in Nairobi. <a href="https://bethwelmonny.co.ke">bethwelmonny.co.ke</a></footer>
+</div></body></html>
