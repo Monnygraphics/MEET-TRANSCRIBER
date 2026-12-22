@@ -31,7 +31,6 @@ import time
 
 import numpy as np
 import pyaudiowpatch as pyaudio
-import webrtcvad
 
 try:
     import soxr  # high-quality resampler (no aliasing) -> cleaner audio for Whisper
@@ -63,7 +62,11 @@ MIN_PHRASE_MS = 120                # keep short words ("yes", "no") instead of d
 PREROLL_MS = 200                   # audio kept before speech starts so first word isn't clipped
 
 
-def normalize_gain(audio, target_peak=0.95, max_gain=8.0):
+def _rms(x):
+    return float(np.sqrt(np.mean(x * x))) if len(x) else 0.0
+
+
+def normalize_gain(audio, target_peak=0.95, max_gain=50.0):
     """Auto-boost quiet audio (e.g. faint remote speakers) without clipping."""
     if len(audio) == 0:
         return audio
@@ -337,6 +340,11 @@ class AudioCapture:
         loop_buf = np.zeros(0, dtype=np.float32)
         mic_buf = np.zeros(0, dtype=np.float32)
         carry = np.zeros(0, dtype=np.float32)
+        # Per-source copies of what went into `carry`, so each emitted frame can
+        # say how loud YOU (mic) and the REMOTE side (loopback) were -- that is
+        # what lets the transcript label who spoke without a diarization model.
+        carry_mic = np.zeros(0, dtype=np.float32)
+        carry_loop = np.zeros(0, dtype=np.float32)
         last_loop = last_mic = time.time()
         # Public (not just local) so callers -- e.g. app.py's recording loop --
         # can tell a sustained one-sided silence from a brief stall and warn
@@ -367,11 +375,13 @@ class AudioCapture:
                 loop_stalled = (now - last_loop) > STALL_S and len(mic_buf) > 0
                 mic_stalled = (now - last_mic) > STALL_S and len(loop_buf) > 0
                 if loop_stalled:
-                    mixed = mic_buf * 0.85
+                    m_part = mic_buf * 0.85
+                    l_part = np.zeros_like(m_part)
                     mic_buf = np.zeros(0, dtype=np.float32)
                     loop_buf = np.zeros(0, dtype=np.float32)
                 elif mic_stalled:
-                    mixed = loop_buf * 0.85
+                    l_part = loop_buf * 0.85
+                    m_part = np.zeros_like(l_part)
                     loop_buf = np.zeros(0, dtype=np.float32)
                     mic_buf = np.zeros(0, dtype=np.float32)
                 else:
@@ -380,20 +390,31 @@ class AudioCapture:
                         continue
                     # Weighted sum keeps both voices audible without instant
                     # clipping when the remote speaker and you talk at once.
-                    mixed = loop_buf[:n] * 0.85 + mic_buf[:n] * 0.85
+                    l_part = loop_buf[:n] * 0.85
+                    m_part = mic_buf[:n] * 0.85
                     loop_buf, mic_buf = loop_buf[n:], mic_buf[n:]
+                mixed = l_part + m_part
             else:
                 mixed = loop_buf
+                l_part = mixed
+                m_part = np.zeros_like(mixed)
                 loop_buf = np.zeros(0, dtype=np.float32)
 
             # Soft limit instead of hard clipping (clipping distorts -> mis-hears).
             peak = float(np.max(np.abs(mixed))) if len(mixed) else 0.0
             if peak > 1.0:
-                mixed = mixed / peak
+                mixed, l_part, m_part = mixed / peak, l_part / peak, m_part / peak
             carry = np.concatenate([carry, mixed])
+            carry_mic = np.concatenate([carry_mic, m_part])
+            carry_loop = np.concatenate([carry_loop, l_part])
             while len(carry) >= FRAME_SAMPLES:
-                self.out_q.put(carry[:FRAME_SAMPLES].copy())
+                # (mixed 16 kHz frame, mic rms, system-audio rms)
+                self.out_q.put((carry[:FRAME_SAMPLES].copy(),
+                                _rms(carry_mic[:FRAME_SAMPLES]),
+                                _rms(carry_loop[:FRAME_SAMPLES])))
                 carry = carry[FRAME_SAMPLES:]
+                carry_mic = carry_mic[FRAME_SAMPLES:]
+                carry_loop = carry_loop[FRAME_SAMPLES:]
 
     def stop(self):
         self._stop.set()
@@ -426,13 +447,18 @@ def main():
         list_devices()
         return
 
+    import os
     from faster_whisper import WhisperModel
+    from pipeline import Segmenter, transcribe_phrase
+    from vad import make_vad
 
     print(f"Loading Whisper model '{args.model}' (CPU, int8)...")
     model = WhisperModel(args.model, device="cpu", compute_type="int8")
 
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    out_path = f"C:/Users/monny/meet-transcriber/transcript_{stamp}.txt"
+    out_dir = os.path.join(os.path.expanduser("~"), "Documents", "Meet Transcriber")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"transcript_{stamp}.txt")
     out_file = open(out_path, "w", encoding="utf-8")
     print(f"Transcript -> {out_path}\n")
 
@@ -440,64 +466,43 @@ def main():
     cap = AudioCapture(use_mic=not args.no_mic)
     cap.start()
 
-    vad = webrtcvad.Vad(2)  # 0=lenient .. 3=aggressive
     seg_q = queue.Queue()
-    stop = threading.Event()
 
     def transcriber():
-        while not stop.is_set():
-            try:
-                audio = seg_q.get(timeout=0.5)
-            except queue.Empty:
-                continue
-            segments, _ = model.transcribe(
-                audio, language=args.language, beam_size=1,
-                vad_filter=False, condition_on_previous_text=False)
-            text = " ".join(s.text.strip() for s in segments).strip()
+        prev = ""
+        while True:
+            ph = seg_q.get()
+            if ph is None:
+                break
+            text = transcribe_phrase(model, ph.audio, language=args.language,
+                                     prev_text=prev, denoise=False,
+                                     speech_ratio=ph.speech_ratio)
             if text:
+                prev = (prev + " " + text).strip()
                 ts = dt.datetime.now().strftime("%H:%M:%S")
-                line = f"[{ts}] {text}"
+                who = f"{ph.speaker}: " if ph.speaker else ""
+                line = f"[{ts}] {who}{text}"
                 print(line, flush=True)
                 out_file.write(line + "\n")
                 out_file.flush()
 
-    threading.Thread(target=transcriber, daemon=True).start()
+    worker = threading.Thread(target=transcriber, daemon=True)
+    worker.start()
 
     print("\nListening... (start your Google Meet; press Ctrl+C to stop)\n")
-    collected = []
-    speech_started = False
-    trailing_silence_ms = 0
-    silence_limit = SILENCE_TAIL_MS
-
+    segmenter = Segmenter(make_vad(), has_mic=not args.no_mic)
     try:
         while True:
-            frame = cap.out_q.get()
-            pcm16 = (frame * 32767).astype(np.int16).tobytes()
-            is_speech = vad.is_speech(pcm16, TARGET_RATE)
-
-            if is_speech:
-                collected.append(frame)
-                speech_started = True
-                trailing_silence_ms = 0
-            elif speech_started:
-                collected.append(frame)
-                trailing_silence_ms += FRAME_MS
-
-            dur_s = len(collected) * FRAME_MS / 1000.0
-            end_phrase = speech_started and (
-                trailing_silence_ms >= silence_limit or dur_s >= MAX_PHRASE_S)
-            if end_phrase:
-                if dur_s * 1000 >= MIN_PHRASE_MS:
-                    seg_q.put(np.concatenate(collected))
-                collected = []
-                speech_started = False
-                trailing_silence_ms = 0
+            for ph in segmenter.push(cap.out_q.get()):
+                seg_q.put(ph)
     except KeyboardInterrupt:
         print("\nStopping...")
     finally:
-        stop.set()
         cap.stop()
-        time.sleep(0.3)
+        for ph in segmenter.flush():
+            seg_q.put(ph)
+        seg_q.put(None)
+        worker.join(timeout=120)
         out_file.close()
         print(f"Saved: {out_path}")
 

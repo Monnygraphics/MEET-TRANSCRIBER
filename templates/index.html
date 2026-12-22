@@ -5,334 +5,343 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Local Meet Transcriber</title>
 <script>
-  (function(){ try{ document.documentElement.setAttribute('data-theme',
-    localStorage.getItem('mt-theme') || 'dark'); }catch(e){} })();
+  (function(){
+    try{
+      var t = localStorage.getItem('mt-theme') || 'dark';
+      if(t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    }catch(e){}
+  })();
 </script>
 <style>
-  /* ============ THEME TOKENS ============ */
+  /* ================= TOKENS ================= */
   :root, [data-theme="dark"]{
-    --bg:#08080C; --sidebar:#0B0B10; --surface:#101018; --surface-2:#16161F; --surface-3:#1D1D29;
-    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.15);
-    --text:#F1F1F6; --muted:#9494A6; --faint:#5C5C6E;
-    --primary:#7C6FFF; --primary-d:#6657F0; --on-primary:#0a0a14;
-    --accent:#34D399; --accent-d:#10B981; --on-accent:#06241a;
-    --danger:#F87171; --danger-d:#EF4444; --on-danger:#2a0606;
-    --time:#5FE3D4; --ring:rgba(124,111,255,.5);
-    --ok-bg:#0f2a1e; --ok-border:#1c5138; --ok-text:#7ee0b0;
-    --warn-bg:#2a1d0e; --warn-border:#5a3d17; --warn-text:#ffd9a8; --warn-icon:#ffb454;
-    --glow-blue:#3B82F6; --glow-purple:#A855F7; --glow-pink:#EC4899; --glow-teal:#2DD4BF;
-    --rec-1:#151022; --rec-2:#0e0c16;
-    --bg-glow-1:#7C6FFF22; --bg-glow-2:#EC489915; --bg-glow-3:#2DD4BF12;
-    --shadow:0 20px 50px rgba(0,0,0,.5);
-    --card-shadow:0 16px 40px rgba(0,0,0,.4);
+    --bg:#0E0F12; --sidebar:#121317; --surface:#16181D; --surface-2:#1C1F25; --surface-3:#262A32;
+    --border:rgba(255,255,255,.07); --border-strong:rgba(255,255,255,.14);
+    --text:#ECEEF2; --muted:#9BA2AE; --faint:#6E7684;
+    --accent:#3DD6C0; --accent-strong:#2BBBA6; --on-accent:#06201C; --accent-soft:rgba(61,214,192,.12);
+    --rec:#F2545B; --rec-soft:rgba(242,84,91,.14); --on-rec:#fff;
+    --you-bg:rgba(61,214,192,.11); --you-border:rgba(61,214,192,.28);
+    --remote-bg:#1C1F25; --remote-border:rgba(255,255,255,.08);
+    --warn-bg:rgba(245,158,11,.10); --warn-border:rgba(245,158,11,.32); --warn-text:#F6C873;
+    --ok-text:#7EE3B5; --mark:rgba(250,204,21,.28);
+    --ring:rgba(61,214,192,.55);
+    --shadow:0 12px 32px rgba(0,0,0,.35);
   }
   [data-theme="light"]{
-    --bg:#F4F4F8; --sidebar:#FFFFFF; --surface:#FFFFFF; --surface-2:#F1F1F7; --surface-3:#E7E7F1;
-    --border:rgba(20,20,40,.09); --border-strong:rgba(20,20,40,.16);
-    --text:#12121A; --muted:#5B5B6E; --faint:#8B8B9E;
-    --primary:#6552F5; --primary-d:#5340E0; --on-primary:#FFFFFF;
-    --accent:#10B981; --accent-d:#059669; --on-accent:#FFFFFF;
-    --danger:#E5484D; --danger-d:#D33A3F; --on-danger:#FFFFFF;
-    --time:#0E9F8E; --ring:rgba(101,82,245,.32);
-    --ok-bg:#E7F7EF; --ok-border:#B7E3CD; --ok-text:#0F7A4F;
-    --warn-bg:#FFF5E6; --warn-border:#F4D8A8; --warn-text:#8A5A14; --warn-icon:#C9821F;
-    --glow-blue:#3B82F6; --glow-purple:#A855F7; --glow-pink:#EC4899; --glow-teal:#14B8A6;
-    --rec-1:#EFEEFB; --rec-2:#F8F8FD;
-    --bg-glow-1:#6552F512; --bg-glow-2:#EC48990c; --bg-glow-3:#14B8A60c;
-    --shadow:0 20px 50px rgba(20,20,40,.10);
-    --card-shadow:0 16px 34px rgba(20,20,40,.10);
+    color-scheme:light;
+    --bg:#F5F5F2; --sidebar:#FBFBF9; --surface:#FFFFFF; --surface-2:#F3F3F0; --surface-3:#E8E8E3;
+    --border:rgba(20,22,26,.09); --border-strong:rgba(20,22,26,.18);
+    --text:#17191D; --muted:#596070; --faint:#808795;
+    --accent:#0E8F7E; --accent-strong:#0B7A6B; --on-accent:#FFFFFF; --accent-soft:rgba(14,143,126,.10);
+    --rec:#D93A44; --rec-soft:rgba(217,58,68,.10); --on-rec:#fff;
+    --you-bg:rgba(14,143,126,.10); --you-border:rgba(14,143,126,.30);
+    --remote-bg:#FFFFFF; --remote-border:rgba(20,22,26,.10);
+    --warn-bg:#FFF6E5; --warn-border:#F0D49A; --warn-text:#7A5210;
+    --ok-text:#0B7A55; --mark:rgba(250,204,21,.45);
+    --ring:rgba(14,143,126,.4);
+    --shadow:0 10px 28px rgba(20,22,26,.10);
   }
-  :root{ --r:14px; --r-lg:20px; --r-xl:26px; --tap:44px; }
+  :root{ color-scheme:dark; --r:12px; --r-lg:16px; --tap:44px;
+    --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    --mono:"Cascadia Mono","SFMono-Regular",Consolas,ui-monospace,monospace; }
 
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{
-    margin:0; color:var(--text); font-size:15px; line-height:1.5;
-    font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,
-      "Inter",Roboto,Helvetica,Arial,sans-serif;
-    background:
-      radial-gradient(900px 500px at 85% -10%, var(--bg-glow-1) 0, transparent 60%),
-      radial-gradient(700px 420px at 100% 40%, var(--bg-glow-2) 0, transparent 55%),
-      radial-gradient(600px 380px at -5% 90%, var(--bg-glow-3) 0, transparent 55%),
-      var(--bg);
-    min-height:100dvh; -webkit-font-smoothing:antialiased;
-    transition:background .25s ease, color .25s ease;
-  }
+  body{margin:0; background:var(--bg); color:var(--text); font:15px/1.5 var(--font);
+    -webkit-font-smoothing:antialiased; transition:background .2s, color .2s}
   svg{display:block; flex:none}
-  .ico{width:17px; height:17px; stroke:currentColor; stroke-width:2;
-       fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .ico{width:18px; height:18px; stroke:currentColor; stroke-width:1.9; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .hidden{display:none !important}
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
   ::-webkit-scrollbar{width:10px; height:10px}
   ::-webkit-scrollbar-thumb{background:var(--surface-3); border-radius:8px; border:2px solid transparent; background-clip:padding-box}
-  ::-webkit-scrollbar-track{background:transparent}
+  :focus-visible{outline:2px solid var(--ring); outline-offset:2px; border-radius:8px}
+  button,select,input{font:inherit; color:inherit}
+  button{cursor:pointer}
+  kbd{font:600 11px/1 var(--mono); background:var(--surface-3); border:1px solid var(--border-strong);
+    border-radius:6px; padding:3px 6px; color:var(--text)}
 
-  /* ============ SHELL LAYOUT ============ */
+  /* ================= SHELL ================= */
   .shell{display:flex; height:100dvh; overflow:hidden}
-
-  /* ---------- Sidebar ---------- */
-  .sidebar{width:250px; flex:none; display:flex; flex-direction:column;
-    background:color-mix(in srgb, var(--sidebar) 92%, transparent);
-    border-right:1px solid var(--border); backdrop-filter:blur(14px);
-    padding:16px 12px; gap:14px; transition:transform .25s ease}
-  .brand{display:flex; align-items:center; gap:10px; padding:4px 6px}
-  .logo{width:32px; height:32px; border-radius:10px; flex:none; color:#fff;
-    display:grid; place-items:center;
-    background:linear-gradient(140deg,var(--glow-blue),var(--glow-purple));
-    box-shadow:0 4px 16px color-mix(in srgb,var(--primary) 50%, transparent),
-      inset 0 1px 0 rgba(255,255,255,.3)}
-  .logo .ico{width:18px; height:18px; stroke-width:2.3}
-  .brand h1{font-size:15px; margin:0; font-weight:700; letter-spacing:.1px}
-  .brand .ver{font-size:10.5px; color:var(--faint); font-weight:600}
-
-  .nav-group{display:flex; flex-direction:column; gap:3px}
-  .nav-label{font-size:11px; color:var(--faint); font-weight:700; letter-spacing:.06em;
-    text-transform:uppercase; padding:8px 10px 2px}
-  .nav-btn{display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:11px;
-    border:1px solid transparent; background:transparent; color:var(--muted); cursor:pointer;
-    font:inherit; font-size:13.5px; font-weight:600; text-align:left; width:100%;
-    transition:background .15s, color .15s, border-color .15s}
-  .nav-btn .ico{width:17px;height:17px; flex:none}
-  .nav-btn:hover{background:var(--surface-2); color:var(--text)}
-  .nav-btn[aria-current="true"]{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 18%, var(--surface-2)),var(--surface-2));
-    color:var(--text); border-color:var(--border-strong)}
-
-  .hotkey-pill{display:flex; align-items:center; gap:8px; padding:9px 12px; margin:2px 4px;
-    border-radius:12px; background:var(--surface-2); border:1px dashed var(--border-strong);
-    font-size:11.5px; color:var(--muted)}
-  .hotkey-pill kbd{font:inherit; font-weight:700; color:var(--text); background:var(--surface-3);
-    border:1px solid var(--border-strong); border-radius:6px; padding:2px 6px; font-size:11px}
-
-  .sidebar-spacer{flex:1}
-
-  .sidebar-foot{display:flex; align-items:center; gap:8px; padding:6px}
-  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);
-    background:var(--surface-2); color:var(--muted); cursor:pointer; display:grid;
-    place-items:center; flex:none; transition:background .18s,color .18s,transform .12s}
-  .icon-btn:hover{background:var(--surface-3); color:var(--text)}
-  .icon-btn:active{transform:scale(.94)}
-  .icon-btn:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring)}
+  .sidebar{width:224px; flex:none; display:flex; flex-direction:column; gap:6px; padding:16px 12px;
+    background:var(--sidebar); border-right:1px solid var(--border)}
+  .brand{display:flex; align-items:center; gap:10px; padding:2px 8px 14px}
+  .mark{width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+    background:var(--accent); color:var(--on-accent)}
+  .mark .ico{width:17px; height:17px; stroke-width:2.2}
+  .brand b{font-size:14px; letter-spacing:.1px; display:block; line-height:1.2}
+  .brand span{font-size:11px; color:var(--faint)}
+  .nav{display:flex; flex-direction:column; gap:2px}
+  .nav button{display:flex; align-items:center; gap:11px; min-height:40px; padding:0 12px; border:0; border-radius:10px;
+    background:transparent; color:var(--muted); font-weight:600; font-size:14px; text-align:left; width:100%}
+  .nav button:hover{background:var(--surface-2); color:var(--text)}
+  .nav button[aria-current="page"]{background:var(--surface-2); color:var(--text);
+    box-shadow:inset 2px 0 0 var(--accent)}
+  .nav .count{margin-left:auto; font-size:11px; color:var(--faint); font-variant-numeric:tabular-nums}
+  .side-rec{display:none; align-items:center; gap:8px; margin:8px 8px 0; padding:9px 11px; border-radius:10px;
+    background:var(--rec-soft); color:var(--rec); font-size:12.5px; font-weight:700; border:1px solid transparent}
+  .side-rec.show{display:flex}
+  .dot{width:8px; height:8px; border-radius:50%; background:currentColor; flex:none}
+  .live .dot, .dot.live{animation:pulse 1.5s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .spacer{flex:1}
+  .hotkey{display:flex; align-items:center; gap:8px; padding:10px 12px; margin:0 4px; font-size:12px; color:var(--muted);
+    border:1px dashed var(--border-strong); border-radius:10px}
+  .side-foot{display:flex; align-items:center; gap:8px; padding:10px 4px 0}
+  .local-chip{flex:1; display:flex; align-items:center; gap:7px; font-size:11px; font-weight:600; color:var(--ok-text); line-height:1.3}
+  .icon-btn{width:36px; height:36px; display:grid; place-items:center; border-radius:10px; border:1px solid var(--border);
+    background:var(--surface); color:var(--muted); flex:none}
+  .icon-btn:hover{background:var(--surface-2); color:var(--text)}
   [data-theme="dark"] .moon{display:none} [data-theme="light"] .sun{display:none}
-  .privacy-chip{flex:1; display:flex; align-items:center; gap:6px; font-size:10.5px;
-    color:var(--ok-text); background:var(--ok-bg); border:1px solid var(--ok-border);
-    padding:8px 10px; border-radius:10px; font-weight:700}
-  .privacy-chip .ico{width:12px;height:12px}
 
-  /* ---------- Main ---------- */
-  main{flex:1; display:flex; flex-direction:column; min-width:0; overflow:hidden}
-  .topbar{display:flex; align-items:center; gap:10px; padding:16px 26px;
-    border-bottom:1px solid var(--border); flex:none}
-  .topbar h2{font-size:16px; margin:0; font-weight:700}
-  .topbar .sub{font-size:12px; color:var(--muted)}
-  .topmeta{display:flex; align-items:center; gap:8px; margin-left:auto}
-  .pill{font-size:12px; color:var(--muted); background:var(--surface-2);
-    border:1px solid var(--border); padding:5px 11px; border-radius:999px;
-    display:inline-flex; align-items:center; gap:7px}
-  .timer{font-variant-numeric:tabular-nums; color:var(--time); font-weight:700}
-  .dot-status{width:8px; height:8px; border-radius:50%; background:var(--faint); flex:none}
-  .dot-status.live{background:var(--accent); animation:pulse 1.6s infinite}
-  .dot-status.busy{background:var(--primary)}
-  .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--border-strong);
-    border-top-color:var(--primary); animation:spin .7s linear infinite; display:none}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}
-    70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
-  button.mini-btn{font:inherit; font-size:12.5px; font-weight:700; border-radius:10px;
-    border:1px solid var(--border-strong); background:var(--surface-2); color:var(--text);
-    padding:8px 13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
-    transition:background .15s, transform .12s}
-  button.mini-btn:hover{background:var(--surface-3)}
-  button.mini-btn:active{transform:scale(.96)}
-
-  .scroller{flex:1; overflow-y:auto; padding:22px 26px 26px}
-  .wrap{max-width:900px; margin:0 auto}
-
-  /* ---------- Advanced-options disclosure ---------- */
-  .adv-disclosure{padding:0}
-  .adv-disclosure summary{cursor:pointer; padding:15px 18px; font-size:13.5px; font-weight:700;
-    color:var(--muted); list-style:none; display:flex; align-items:center; gap:8px; user-select:none}
-  .adv-disclosure summary::-webkit-details-marker{display:none}
-  .adv-disclosure summary::before{content:"›"; display:inline-block; font-size:17px; font-weight:800;
-    line-height:1; transition:transform .15s ease; color:var(--faint)}
-  .adv-disclosure[open] summary::before{transform:rotate(90deg)}
-  .adv-disclosure summary:hover{color:var(--text)}
-  .adv-body{padding:2px 18px 18px; display:flex; flex-direction:column; gap:12px}
-
-  /* ---------- Config strip ---------- */
-  .panel{border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface);
-    box-shadow:var(--card-shadow); padding:16px 18px; margin-bottom:16px; display:flex;
-    flex-direction:column; gap:12px}
-  .seg{display:inline-flex; background:var(--surface-2); border:1px solid var(--border);
-    border-radius:12px; padding:4px; gap:4px; align-self:flex-start; margin-bottom:14px}
-  .seg button{border:0; background:transparent; color:var(--muted); font:inherit; font-weight:700;
-    font-size:13px; padding:8px 15px; border-radius:9px; cursor:pointer;
-    display:inline-flex; align-items:center; gap:7px; white-space:nowrap; transition:background .18s,color .18s}
-  .seg button .ico{width:15px;height:15px}
-  .seg button[aria-selected="true"]{background:linear-gradient(180deg, var(--surface-3), var(--surface-2));
-    color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.16)}
-  .panel-mode{display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12.5px;
-    font-weight:700; text-transform:uppercase; letter-spacing:.04em}
-  .panel-mode .ico{width:15px; height:15px; color:var(--primary)}
-  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-  .field{display:flex; flex-direction:column; gap:5px; min-width:150px; flex:1 1 150px}
-  .field label{font-size:11.5px; color:var(--muted); font-weight:700; padding-left:2px}
-  select{font:inherit; font-size:13.5px; color:var(--text); background:var(--surface-2);
-    border:1px solid var(--border); border-radius:10px; padding:0 12px; min-height:var(--tap);
-    cursor:pointer; width:100%}
-  select:focus-visible{outline:none; border-color:var(--primary); box-shadow:0 0 0 3px var(--ring)}
-  .toggle{display:inline-flex; align-items:center; gap:8px; min-height:var(--tap);
-    padding:0 12px; font-size:13px; color:var(--text); background:var(--surface-2);
-    border:1px solid var(--border); border-radius:10px; cursor:pointer; user-select:none; white-space:nowrap}
-  .toggle input{width:16px; height:16px; accent-color:var(--primary); cursor:pointer}
-  .actions{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px}
-  button.btn{font:inherit; font-weight:700; font-size:14px; min-height:var(--tap);
-    padding:0 20px; border-radius:12px; border:1px solid var(--border-strong);
-    background:var(--surface-2); color:var(--text); cursor:pointer;
-    display:inline-flex; align-items:center; justify-content:center; gap:9px;
-    transition:transform .12s, background .18s, box-shadow .18s, opacity .18s, filter .15s;
-    touch-action:manipulation}
-  button.btn:hover{background:var(--surface-3)}
-  button.btn:active{transform:scale(.97)}
-  button.btn:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring)}
-  button.btn:disabled{opacity:.42; cursor:not-allowed; transform:none}
-  button.go{background:linear-gradient(135deg,var(--accent),var(--accent-d)); border-color:transparent; color:var(--on-accent);
-    box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%,transparent), inset 0 1px 0 rgba(255,255,255,.25)}
-  button.go:hover{filter:brightness(1.06); transform:translateY(-1px)}
-  button.stop{background:linear-gradient(135deg,var(--danger),var(--danger-d)); border-color:transparent; color:var(--on-danger)}
-  button.stop:hover{filter:brightness(1.06)}
-  button.ghost{background:linear-gradient(135deg,var(--primary),var(--primary-d)); border-color:transparent; color:var(--on-primary);
-    box-shadow:0 8px 22px color-mix(in srgb,var(--primary) 38%,transparent), inset 0 1px 0 rgba(255,255,255,.22)}
-  button.ghost:hover{filter:brightness(1.06); transform:translateY(-1px)}
-  .hint{font-size:12px; color:var(--muted)}
-  .hidden{display:none !important}
-
-  /* ---------- Notice / recording bar ---------- */
-  .banner{display:none; margin:0 0 14px; padding:12px 14px; border-radius:var(--r);
-    font-size:13px; line-height:1.5; color:var(--warn-text); background:var(--warn-bg);
-    border:1px solid var(--warn-border); align-items:flex-start; gap:10px}
-  .banner.show{display:flex; animation:rise .25s ease}
-  .banner svg{width:17px;height:17px;flex:none;margin-top:1px;stroke:var(--warn-icon)}
-
-  /* ---------- Field-level warning (hotkey collisions) ---------- */
-  .field-warning{display:flex; align-items:flex-start; gap:8px; font-size:12px; line-height:1.5;
-    color:var(--warn-text); background:var(--warn-bg); border:1px solid var(--warn-border);
-    border-radius:10px; padding:9px 11px; margin:-6px 0 6px}
-
-  .recording{display:none; align-items:center; gap:16px; margin:0 0 16px;
-    padding:15px 18px; border-radius:var(--r-lg); border:1px solid var(--border);
-    background:linear-gradient(180deg,var(--rec-1),var(--rec-2))}
-  .recording.show{display:flex; animation:rise .25s ease}
-  .recording .mic{position:relative; width:44px; height:44px; flex:none; display:grid;
-    place-items:center; border-radius:50%; color:#fff;
-    background:radial-gradient(circle,var(--accent),var(--accent-d))}
-  .recording .mic .ico{width:21px;height:21px}
-  .recording .mic::before{content:""; position:absolute; inset:-4px; border-radius:50%;
-    border:2px solid var(--accent); opacity:.55; animation:ripple 1.8s ease-out infinite}
-  @keyframes ripple{0%{transform:scale(1);opacity:.5}100%{transform:scale(2.1);opacity:0}}
-  .recording .bars{display:flex; align-items:flex-end; gap:4px; height:30px; flex:1; max-width:200px}
-  .recording .bars span{flex:1; border-radius:3px; height:30%;
-    background:linear-gradient(180deg,var(--accent),var(--accent-d)); animation:eq 1s ease-in-out infinite}
-  .recording .bars span:nth-child(1){animation-delay:0s} .recording .bars span:nth-child(2){animation-delay:.15s}
-  .recording .bars span:nth-child(3){animation-delay:.3s} .recording .bars span:nth-child(4){animation-delay:.2s}
-  .recording .bars span:nth-child(5){animation-delay:.1s} .recording .bars span:nth-child(6){animation-delay:.35s}
-  .recording .bars span:nth-child(7){animation-delay:.25s}
-  @keyframes eq{0%,100%{height:18%}50%{height:100%}}
-  .rec-label{color:var(--muted); font-size:13px; font-weight:700; margin-left:auto}
-  .caret{display:inline-block; width:7px; height:1.05em; vertical-align:-2px; margin-left:2px;
-    background:var(--time); border-radius:1px; animation:blink .8s step-end infinite}
-  @keyframes blink{50%{opacity:0}}
-
-  /* ---------- Transcript feed (chat-bubble style) ---------- */
-  .line{padding:12px 15px; border-radius:16px; margin-bottom:9px;
-    background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--primary);
-    display:flex; gap:14px; align-items:baseline; animation:rise .22s ease; box-shadow:0 2px 10px rgba(0,0,0,.08)}
-  .line:hover{border-color:var(--border-strong)}
-  @keyframes rise{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
-  .ts{color:var(--time); font-variant-numeric:tabular-nums; font-size:12px;
-    flex:none; width:58px; padding-top:1px; font-weight:600}
-  .tx{line-height:1.6; word-wrap:break-word; min-width:0}
-
-  .empty{color:var(--muted); text-align:center; margin:4vh auto 26px; max-width:460px}
-  .empty h2{color:var(--text); font-size:19px; margin:0 0 8px; font-weight:750}
-  .empty p{font-size:13.5px; line-height:1.7; margin:0}
-
-  .saved{border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface);
-    box-shadow:var(--card-shadow); padding:18px; margin-bottom:16px}
-  .saved h3{margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px}
-  .saved h3 .ico{color:var(--accent); width:17px; height:17px}
-  .saved .folder{margin:0 0 14px; color:var(--muted); font-size:12px; word-break:break-all}
-  .files{display:flex; gap:9px; flex-wrap:wrap}
-  .files a, .files button{display:inline-flex; align-items:center; gap:8px; min-height:var(--tap);
-    text-decoration:none; color:var(--text); background:var(--surface-2);
-    border:1px solid var(--border); padding:0 14px; border-radius:11px; font-size:13px;
-    font-weight:700; font-family:inherit; cursor:pointer; transition:border-color .18s,transform .12s}
-  .files a:hover,.files button:hover{border-color:var(--primary)}
-  .files a:active,.files button:active{transform:scale(.97)}
-  .files .ico{width:15px; height:15px; color:var(--muted)}
-  .files .k{color:var(--faint); font-weight:600}
-  #cleanMsg{margin-top:13px; font-size:12.5px; color:var(--muted); line-height:1.6}
-  #cleanMsg a{color:var(--primary)}
-  #cleanMsg code{background:var(--surface-2); padding:2px 6px; border-radius:6px; font-size:11.5px}
-  .auto-clean-note{display:flex; align-items:center; gap:7px; margin-top:12px; font-size:12px;
-    color:var(--ok-text); background:var(--ok-bg); border:1px solid var(--ok-border);
-    padding:8px 11px; border-radius:10px; font-weight:600}
-
-  /* ---------- Settings fields (General / Models / Advanced / About) ---------- */
-  .set-row{display:flex; align-items:center; justify-content:space-between; gap:14px;
-    padding:13px 0; border-bottom:1px solid var(--border)}
-  .set-row:last-of-type{border-bottom:none}
-  .set-row .lbl{display:flex; flex-direction:column; gap:2px; min-width:0}
-  .set-row .lbl b{font-size:13.5px; font-weight:700}
-  .set-row .lbl span{font-size:11.5px; color:var(--muted); line-height:1.5}
-  .switch{position:relative; width:42px; height:24px; flex:none}
-  .switch input{opacity:0; width:0; height:0}
-  .switch .track{position:absolute; inset:0; background:var(--surface-3); border-radius:999px;
-    border:1px solid var(--border-strong); cursor:pointer; transition:background .18s}
-  .switch .track::after{content:""; position:absolute; top:2px; left:2px; width:18px; height:18px;
-    border-radius:50%; background:#fff; transition:transform .18s; box-shadow:0 1px 3px rgba(0,0,0,.3)}
-  .switch input:checked + .track{background:linear-gradient(135deg,var(--primary),var(--primary-d))}
-  .switch input:checked + .track::after{transform:translateX(18px)}
-  .hotkey-input{display:flex; align-items:center; gap:8px}
-  .hotkey-input input{font:inherit; font-size:13px; color:var(--text); background:var(--surface-2);
-    border:1px solid var(--border); border-radius:9px; padding:8px 11px; width:150px; text-align:center; font-weight:700}
-  .hotkey-input input:focus-visible{outline:none; border-color:var(--primary); box-shadow:0 0 0 3px var(--ring)}
-  input[type="number"]{font:inherit; font-size:13.5px; color:var(--text); background:var(--surface-2);
-    border:1px solid var(--border); border-radius:9px; padding:8px 11px; text-align:center}
-  .save-hint{font-size:11.5px; color:var(--faint); margin-top:14px; text-align:center}
-
-  /* ---------- History page ---------- */
-  .hlist-item{display:flex; align-items:center; gap:14px; padding:13px 16px; border-radius:var(--r);
-    border:1px solid var(--border); background:var(--surface); margin-bottom:8px; cursor:pointer;
-    transition:border-color .15s, background .15s}
-  .hlist-item:hover{border-color:var(--border-strong); background:var(--surface-2)}
-  .hlist-main{display:flex; flex-direction:column; gap:3px; flex:1; min-width:0}
-  .hlist-title{font-size:13.5px; font-weight:700; color:var(--text)}
-  .hlist-meta{font-size:11.5px; color:var(--muted)}
-  .hlist-actions{display:flex; align-items:center; gap:6px; flex:none; flex-wrap:wrap; justify-content:flex-end}
-  .hlist-actions a, .hlist-actions button{font-size:10.5px; font-weight:800; color:var(--muted);
-    background:var(--surface-2); border:1px solid var(--border); border-radius:7px; padding:5px 8px;
-    text-decoration:none; cursor:pointer; font-family:inherit; transition:border-color .15s,color .15s}
-  .hlist-actions a:hover, .hlist-actions button:hover{border-color:var(--primary); color:var(--text)}
-  .hlist-actions .hlist-del{color:var(--faint)}
-  .hlist-actions .hlist-del:hover{border-color:var(--danger); color:var(--danger)}
-  .hist-empty{color:var(--faint); font-size:13px; text-align:center; padding:30px 8px}
-  .detail-feed{margin-top:16px}
-  audio{width:100%}
-
-  /* ---------- Mobile ---------- */
+  main{flex:1; min-width:0; display:flex; flex-direction:column; position:relative}
+  .topbar{display:flex; align-items:center; gap:12px; padding:14px 28px; border-bottom:1px solid var(--border); min-height:64px}
+  .topbar h1{font-size:17px; margin:0; font-weight:700}
+  .topbar .sub{font-size:12.5px; color:var(--muted)}
   .menu-toggle{display:none}
-  @media (max-width:880px){
-    .sidebar{position:fixed; inset:0 auto 0 0; z-index:60; transform:translateX(-104%); width:280px}
-    .sidebar.show{transform:translateX(0)}
+  .scroller{flex:1; overflow-y:auto; scroll-behavior:smooth}
+  .wrap{max-width:860px; margin:0 auto; padding:28px}
+  .wrap.narrow{max-width:700px}
+
+  /* ================= CONTROLS ================= */
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:var(--tap); padding:0 18px;
+    border-radius:11px; border:1px solid var(--border-strong); background:var(--surface-2); color:var(--text);
+    font-weight:650; font-size:14px; transition:background .15s, transform .1s, opacity .15s; text-decoration:none}
+  .btn:hover{background:var(--surface-3)}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+  .btn.primary{background:var(--accent); border-color:transparent; color:var(--on-accent)}
+  .btn.primary:hover{background:var(--accent-strong)}
+  .btn.danger{background:var(--rec); border-color:transparent; color:var(--on-rec)}
+  .btn.danger:hover{filter:brightness(1.07)}
+  .btn.quiet{background:transparent; border-color:transparent; color:var(--muted)}
+  .btn.quiet:hover{background:var(--surface-2); color:var(--text)}
+  .btn.sm{min-height:34px; padding:0 12px; font-size:13px; border-radius:9px}
+  .btn .ico{width:16px; height:16px}
+
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:18px}
+  .card + .card{margin-top:14px}
+  .card h3{margin:0 0 4px; font-size:14px}
+  .card .help{margin:0 0 14px; color:var(--muted); font-size:12.5px}
+  .field{display:flex; flex-direction:column; gap:6px; min-width:0}
+  .field > label, .label{font-size:12px; font-weight:650; color:var(--muted)}
+  select, .input{min-height:var(--tap); width:100%; padding:0 12px; border-radius:10px; border:1px solid var(--border);
+    background:var(--surface-2); color:var(--text)}
+  select:hover,.input:hover{border-color:var(--border-strong)}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .check{display:flex; align-items:center; gap:10px; min-height:40px; font-size:13.5px; cursor:pointer}
+  .check input{width:17px; height:17px; accent-color:var(--accent)}
+  .seg{display:inline-flex; padding:3px; gap:2px; background:var(--surface-2); border:1px solid var(--border); border-radius:11px}
+  .seg button{border:0; background:transparent; color:var(--muted); font-weight:650; font-size:13px; padding:7px 14px; border-radius:8px;
+    display:inline-flex; align-items:center; gap:7px}
+  .seg button[aria-selected="true"], .seg button[aria-pressed="true"]{background:var(--surface-3); color:var(--text)}
+  .chip{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:650; padding:3px 9px; border-radius:999px;
+    background:var(--surface-2); border:1px solid var(--border); color:var(--muted)}
+  .chip.accent{background:var(--accent-soft); border-color:transparent; color:var(--accent)}
+  .chip.you{background:var(--you-bg); border-color:var(--you-border); color:var(--accent)}
+
+  .switch{position:relative; width:42px; height:24px; flex:none}
+  .switch input{position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer}
+  .switch .track{position:absolute; inset:0; background:var(--surface-3); border-radius:999px; border:1px solid var(--border-strong); pointer-events:none; transition:background .15s}
+  .switch .track::after{content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .15s; box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .switch input:checked + .track{background:var(--accent)}
+  .switch input:checked + .track::after{transform:translateX(18px)}
+  .switch input:focus-visible + .track{outline:2px solid var(--ring); outline-offset:2px}
+  .set-row{display:flex; align-items:center; justify-content:space-between; gap:18px; padding:14px 0; border-bottom:1px solid var(--border)}
+  .set-row:last-child{border-bottom:0}
+  .set-row .lbl b{display:block; font-size:14px}
+  .set-row .lbl span{font-size:12.5px; color:var(--muted)}
+  .warning{display:flex; gap:9px; align-items:flex-start; padding:10px 12px; border-radius:10px; font-size:12.5px;
+    color:var(--warn-text); background:var(--warn-bg); border:1px solid var(--warn-border)}
+
+  /* ================= RECORD: idle ================= */
+  .hero{text-align:center; padding:18px 0 22px}
+  .hero h2{font-size:22px; margin:18px 0 6px; font-weight:700}
+  .hero p{margin:0 auto; max-width:460px; color:var(--muted); font-size:14px}
+  .rec-btn{width:92px; height:92px; border-radius:50%; border:0; background:var(--rec); color:var(--on-rec);
+    display:inline-grid; place-items:center; box-shadow:0 0 0 8px var(--rec-soft); transition:transform .12s, box-shadow .2s}
+  .rec-btn:hover{transform:scale(1.04); box-shadow:0 0 0 12px var(--rec-soft)}
+  .rec-btn:active{transform:scale(.97)}
+  .rec-btn:disabled{opacity:.5; cursor:not-allowed; transform:none}
+  .rec-btn .ico{width:34px; height:34px; stroke-width:1.8}
+  .hero .hk-hint{margin-top:12px; font-size:12.5px; color:var(--muted)}
+  .dropzone{display:grid; place-items:center; text-align:center; gap:10px; padding:34px 20px; border-radius:var(--r-lg);
+    border:1.5px dashed var(--border-strong); background:var(--surface); color:var(--muted)}
+  .dropzone.over{border-color:var(--accent); background:var(--accent-soft); color:var(--text)}
+  .dropzone h2{margin:0; color:var(--text); font-size:18px}
+  .dropzone p{margin:0; font-size:13px}
+
+  .models{display:grid; grid-template-columns:repeat(4,1fr); gap:10px}
+  .model{position:relative; display:flex; flex-direction:column; gap:3px; padding:12px; border-radius:12px; cursor:pointer;
+    background:var(--surface-2); border:1.5px solid var(--border); min-height:96px}
+  .model:hover{border-color:var(--border-strong)}
+  .model input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer}
+  .model:has(input:checked){border-color:var(--accent); background:var(--accent-soft)}
+  .model:has(input:focus-visible){outline:2px solid var(--ring); outline-offset:2px}
+  .model:has(input:disabled){opacity:.5; cursor:not-allowed}
+  .model b{font-size:14px}
+  .model .sub{font-size:11.5px; color:var(--faint)}
+  .model .desc{font-size:12px; color:var(--muted); line-height:1.4}
+  .model .tag{margin-top:auto; padding-top:6px; align-self:flex-start; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+    color:var(--accent)}
+  details.more{margin-top:12px}
+  details.more summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; color:var(--muted);
+    font-size:13px; font-weight:650; min-height:36px; user-select:none}
+  details.more summary::-webkit-details-marker{display:none}
+  details.more summary::before{content:"›"; font-size:18px; line-height:1; transition:transform .15s; color:var(--faint)}
+  details.more[open] summary::before{transform:rotate(90deg)}
+  details.more .body{display:grid; gap:12px; padding-top:6px}
+
+  /* ================= RECORD: live ================= */
+  .livebar{position:sticky; top:0; z-index:5; display:none; align-items:center; gap:18px; flex-wrap:wrap; padding:10px 28px;
+    background:color-mix(in srgb,var(--bg) 92%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border)}
+  .livebar.show{display:flex}
+  .rec-state{display:flex; align-items:center; gap:9px; font-weight:700; font-size:13px}
+  .rec-state.live{color:var(--rec)}
+  .rec-state.busy{color:var(--accent)}
+  .timer{font:600 18px/1 var(--mono); font-variant-numeric:tabular-nums; color:var(--text)}
+  .meters{display:flex; gap:16px; margin-left:auto}
+  .meter{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); font-weight:600}
+  .meter .bar{width:84px; height:6px; border-radius:999px; background:var(--surface-3); overflow:hidden}
+  .meter .bar i{display:block; height:100%; width:0; border-radius:inherit; background:var(--accent); transition:width .12s linear}
+  .meter.remote .bar i{background:#8EA2FF}
+  .meter.dead .bar{outline:1px solid var(--warn-border)}
+  .meter.dead b{color:var(--warn-text)}
+  .spin{width:14px; height:14px; border-radius:50%; border:2px solid var(--border-strong); border-top-color:var(--accent); animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .feed{display:flex; flex-direction:column; gap:14px; padding-bottom:110px}
+  .turn{display:flex; flex-direction:column; gap:5px; max-width:80%; animation:rise .22s ease}
+  .turn.you{align-self:flex-end; align-items:flex-end}
+  .turn.remote{align-self:flex-start}
+  .turn.plain{align-self:stretch; max-width:100%}
+  @keyframes rise{from{opacity:0; transform:translateY(5px)}to{opacity:1; transform:none}}
+  .who{display:flex; align-items:center; gap:8px; font-size:11.5px; color:var(--faint); font-weight:650}
+  .who b{color:var(--muted); font-weight:700}
+  .turn.you .who b{color:var(--accent)}
+  .t{font-family:var(--mono); font-size:11px; font-variant-numeric:tabular-nums}
+  .bubble{padding:10px 14px; border-radius:14px; line-height:1.6; word-wrap:break-word; min-width:0;
+    background:var(--remote-bg); border:1px solid var(--remote-border)}
+  .turn.you .bubble{background:var(--you-bg); border-color:var(--you-border); border-bottom-right-radius:5px}
+  .turn.remote .bubble{border-bottom-left-radius:5px}
+  .turn.plain .bubble{background:transparent; border-color:transparent; padding:6px 2px; border-radius:0}
+  .bubble p{margin:0}
+  .bubble p + p{margin-top:7px}
+  .bubble p.seekable{cursor:pointer; border-radius:6px; transition:background .12s}
+  .bubble p.seekable:hover{background:color-mix(in srgb,var(--text) 6%, transparent)}
+  .bubble p.playing{background:var(--accent-soft); box-shadow:-3px 0 0 var(--accent); padding-left:6px; margin-left:-6px}
+  mark{background:var(--mark); color:inherit; border-radius:3px; padding:0 1px}
+  mark.cur{outline:2px solid var(--accent)}
+  .caret{display:inline-block; width:6px; height:1.05em; vertical-align:-2px; margin-left:2px; background:var(--accent); border-radius:1px; animation:blink .8s step-end infinite}
+  @keyframes blink{50%{opacity:0}}
+  .listening-row{display:flex; align-items:center; gap:10px; align-self:center; color:var(--faint); font-size:13px; padding:26px 0}
+  .ghost-bars{display:flex; align-items:flex-end; gap:3px; height:16px}
+  .ghost-bars i{width:3px; border-radius:2px; background:var(--accent); height:30%; animation:eq 1s ease-in-out infinite}
+  .ghost-bars i:nth-child(2){animation-delay:.15s} .ghost-bars i:nth-child(3){animation-delay:.3s} .ghost-bars i:nth-child(4){animation-delay:.2s}
+  @keyframes eq{0%,100%{height:25%}50%{height:100%}}
+
+  .dock{position:absolute; left:0; right:0; bottom:0; display:none; justify-content:center; padding:14px 28px 18px; pointer-events:none;
+    background:linear-gradient(180deg, transparent, var(--bg) 55%)}
+  .dock.show{display:flex}
+  .dock-inner{pointer-events:auto; display:flex; align-items:center; gap:14px; padding:10px 12px 10px 18px; border-radius:16px;
+    background:var(--surface-2); border:1px solid var(--border-strong); box-shadow:var(--shadow)}
+  .wave{display:flex; align-items:center; gap:2px; height:30px; width:132px}
+  .wave i{flex:1; min-width:2px; border-radius:2px; background:var(--accent); height:10%; opacity:.9; transition:height .12s}
+  .jump{position:absolute; left:50%; transform:translateX(-50%); bottom:92px; z-index:6}
+  .banner{display:none; margin-bottom:14px}
+  .banner.show{display:flex; animation:rise .25s ease}
+
+  .card.saved{margin-bottom:20px}
+  .saved h3{display:flex; align-items:center; gap:8px; margin:0 0 4px; font-size:15px}
+  .saved h3 .ico{color:var(--accent)}
+  .saved .where{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--ok-text); margin:6px 0 14px}
+  .stack-14{display:flex; flex-direction:column; gap:14px}
+
+  /* ================= LIBRARY ================= */
+  .lib-head{display:flex; gap:12px; align-items:center; margin-bottom:6px}
+  .searchbox{position:relative; flex:1}
+  .searchbox .ico{position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--faint); width:16px; height:16px}
+  .searchbox input{padding-left:36px; padding-right:12px}
+  .day{font-size:11.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); margin:22px 4px 8px}
+  .item{display:flex; align-items:center; gap:14px; padding:13px 14px; border-radius:var(--r); background:var(--surface);
+    border:1px solid var(--border); margin-bottom:8px; cursor:pointer; text-align:left; width:100%}
+  .item:hover{border-color:var(--border-strong); background:var(--surface-2)}
+  .item .ic{width:36px; height:36px; display:grid; place-items:center; border-radius:10px; background:var(--surface-3); color:var(--muted); flex:none}
+  .item .main{flex:1; min-width:0}
+  .item .title{font-weight:650; font-size:14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .item .meta{font-size:12px; color:var(--muted)}
+  .item .prev{font-size:12.5px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px}
+  .item .acts{display:flex; gap:4px; opacity:0; transition:opacity .12s}
+  .item:hover .acts, .item:focus-within .acts{opacity:1}
+  .empty{text-align:center; color:var(--muted); padding:60px 20px}
+  .empty h2{color:var(--text); font-size:18px; margin:14px 0 6px}
+  .empty p{max-width:380px; margin:0 auto 16px; font-size:13.5px}
+  .empty .big-ico{width:44px; height:44px; margin:0 auto; color:var(--faint)}
+
+  .viewer-head{display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; flex-wrap:wrap}
+  .viewer-head h2{margin:0; font-size:18px}
+  .viewer-head .meta{font-size:12.5px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:4px}
+  .toolbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0}
+  .toolbar .searchbox{flex:1 1 220px; max-width:340px}
+  .matchcount{position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--faint); font-variant-numeric:tabular-nums}
+  audio{width:100%; height:40px}
+  .menu{position:relative}
+  .menu > summary{list-style:none} .menu > summary::-webkit-details-marker{display:none}
+  .menu .pop{position:absolute; right:0; top:calc(100% + 6px); z-index:20; min-width:210px; padding:6px; border-radius:12px;
+    background:var(--surface-2); border:1px solid var(--border-strong); box-shadow:var(--shadow)}
+  .menu .pop a, .menu .pop button{display:flex; align-items:center; gap:10px; width:100%; min-height:38px; padding:0 10px; border:0;
+    background:transparent; color:var(--text); text-decoration:none; border-radius:8px; font-size:13.5px; text-align:left}
+  .menu .pop a:hover, .menu .pop button:hover{background:var(--surface-3)}
+  .menu .pop small{margin-left:auto; color:var(--faint)}
+  .viewer-feed{padding:6px 0 60px}
+  .noresults{text-align:center; color:var(--muted); padding:34px 10px; font-size:13.5px}
+
+  .toast{position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); opacity:0; pointer-events:none; z-index:50;
+    background:var(--text); color:var(--bg); padding:9px 16px; border-radius:10px; font-size:13px; font-weight:650; transition:all .2s}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* ================= SETTINGS ================= */
+  .tabs{margin-bottom:16px}
+  .hk{width:170px; text-align:center; font-weight:700}
+  .savebar{position:sticky; bottom:0; display:flex; align-items:center; gap:14px; padding:14px 0 4px;
+    background:linear-gradient(180deg, transparent, var(--bg) 40%)}
+  .savehint{font-size:12.5px; color:var(--ok-text)}
+
+  .engine{display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; background:var(--surface-2);
+    border:1.5px solid var(--border); cursor:pointer; margin-bottom:8px}
+  .engine:has(input:checked){border-color:var(--accent); background:var(--accent-soft)}
+  .engine:has(input:focus-visible){outline:2px solid var(--ring); outline-offset:2px}
+  .engine input{accent-color:var(--accent); width:17px; height:17px; flex:none}
+  .engine .main{flex:1; min-width:0}
+  .engine b{font-size:14px} .engine .d{font-size:12.5px; color:var(--muted)} .engine .l{font-size:11.5px; color:var(--faint)}
+  .engine .st{font-size:12px; font-weight:650; white-space:nowrap}
+  .engine .st.ready{color:var(--ok-text)}
+  textarea.input{min-height:90px; padding:10px 12px; resize:vertical; line-height:1.5}
+  .sub-h{font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); margin:20px 0 4px}
+  .sub-h:first-child{margin-top:0}
+  .callout{display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:12px; font-size:13px;
+    background:var(--accent-soft); border:1px solid var(--you-border)}
+  .callout.warn{background:var(--warn-bg); border-color:var(--warn-border); color:var(--warn-text)}
+  .callout .ico{margin-top:2px}
+  .filter{margin-bottom:10px}
+  .dict-state{font-size:12.5px; color:var(--muted); display:flex; gap:8px; align-items:center; justify-content:center; margin-top:8px}
+
+  /* ================= RESPONSIVE / MOTION ================= */
+  @media (max-width:900px){
+    .sidebar{position:fixed; inset:0 auto 0 0; z-index:60; transform:translateX(-104%); transition:transform .2s; box-shadow:var(--shadow)}
+    .sidebar.show{transform:none}
     .menu-toggle{display:grid}
-    .topbar{padding:14px 16px}
-    .scroller{padding:16px}
-    .field, select, .toggle{flex:1 1 100%}
-    .seg{align-self:stretch; display:flex}
-    .actions{flex-direction:column; align-items:stretch}
-    button.btn{width:100%}
-    .files a,.files button{flex:1 1 100%}
-    .hlist-item{flex-wrap:wrap}
-    .hlist-actions{width:100%; justify-content:flex-start}
+    .topbar,.livebar{padding-left:16px; padding-right:16px}
+    .wrap{padding:18px 16px}
+    .models{grid-template-columns:1fr 1fr}
+    .grid2{grid-template-columns:1fr}
+    .turn{max-width:94%}
+    .meters{margin-left:0}
+    .item .acts{opacity:1}
   }
+  @media (max-width:480px){ .models{grid-template-columns:1fr} }
   @media (prefers-reduced-motion:reduce){
     *{animation:none !important; transition:none !important; scroll-behavior:auto !important}
   }
@@ -340,48 +349,23 @@
 </head>
 <body>
 <div class="shell">
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="brand">
-      <div class="logo"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg></div>
-      <div>
-        <h1>Meet Transcriber</h1>
-        <div class="ver">v4.0</div>
-      </div>
+      <div class="mark"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg></div>
+      <div><b>Meet Transcriber</b><span>v1.1 · offline</span></div>
     </div>
-
-    <div class="nav-group">
-      <div class="nav-label">Transcribe</div>
-      <button class="nav-btn" id="navLive" aria-current="true">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
-        Live meeting
-      </button>
-      <button class="nav-btn" id="navFile" aria-current="false">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-        Upload file
-      </button>
-    </div>
-
-    <div class="hotkey-pill" id="hotkeyPill">
-      <svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg>
-      <span><span id="hotkeyModeWord">Press</span> <kbd id="hotkeyLabel">Ctrl+Alt+R</kbd> anywhere to record</span>
-    </div>
-
-    <div class="nav-group">
-      <div class="nav-label">Library</div>
-      <button class="nav-btn" id="navHistory" aria-current="false">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
-        History
-      </button>
-    </div>
-
-    <div class="sidebar-spacer"></div>
-
-    <div class="sidebar-foot">
-      <span class="privacy-chip"><svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>100% local</span>
-      <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">
-        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
-      <button class="icon-btn" id="themeBtn" title="Toggle light/dark" aria-label="Toggle theme">
+    <nav class="nav">
+      <button id="navRecord" aria-current="page"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>Record</button>
+      <button id="navLibrary"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Library<span class="count" id="libCount"></span></button>
+      <button id="navSettings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+    </nav>
+    <div class="side-rec" id="sideRec"><span class="dot"></span><span id="sideRecText">Recording</span></div>
+    <div class="spacer"></div>
+    <div class="hotkey"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg>
+      <span>Meeting <kbd id="hotkeyLabel">Ctrl+Alt+R</kbd><br>Dictate <kbd id="dkLabel">Ctrl+Shift</kbd></span></div>
+    <div class="side-foot">
+      <div class="local-chip"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Runs on this PC.<br>Nothing is uploaded.</span></div>
+      <button class="icon-btn" id="themeBtn" title="Switch light / dark" aria-label="Switch light or dark theme">
         <svg class="ico sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         <svg class="ico moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
@@ -390,602 +374,824 @@
 
   <main>
     <div class="topbar">
-      <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Menu">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-      </button>
-      <div>
-        <h2 id="pageTitle">Local Meet Transcriber</h2>
-        <div class="sub" id="pageSub">Live capture, file transcription &amp; local AI cleanup</div>
-      </div>
-      <div class="topmeta" id="topmeta">
-        <span class="pill"><span class="dot-status" id="dot"></span><span class="spin" id="spin"></span><span id="status">idle</span></span>
-        <span class="pill timer" id="timer">00:00</span>
+      <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div><h1 id="pageTitle">Record</h1><div class="sub" id="pageSub"></div></div>
+    </div>
+    <div class="livebar" id="livebar">
+      <div class="rec-state" id="recState"><span class="dot" id="recDot"></span><span class="spin hidden" id="recSpin"></span><span id="recText">Idle</span></div>
+      <span class="timer" id="timer">00:00</span>
+      <span class="chip" id="runChip"></span>
+      <div class="meters" id="meters">
+        <div class="meter you" id="mYou"><b>You</b><span class="bar"><i id="lvYou"></i></span></div>
+        <div class="meter remote" id="mRemote"><b>Remote</b><span class="bar"><i id="lvRemote"></i></span></div>
       </div>
     </div>
 
-    <div class="scroller">
-      <div class="wrap">
-
-        <!-- ============ TRANSCRIBE (Live / Upload) ============ -->
-        <section id="view-app">
-          <details class="panel adv-disclosure" id="advDisclosure">
-            <summary id="advSummary">Advanced options for this recording</summary>
-            <div class="adv-body">
-              <div class="panel-mode" id="panelModeLabel">
-                <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
-                <span>Live meeting</span>
-              </div>
-
-              <div class="row">
-                <div class="field">
-                  <label for="model">Accuracy</label>
-                  <select id="model">
-                    <option value="tiny">Tiny · fastest</option>
-                    <option value="base">Base · balanced</option>
-                    <option value="small" selected>Small · most accurate</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="language">Language</label>
-                  <select id="language">
-                    <option value="">Auto-detect</option>
-                    <option value="en" selected>English</option>
-                    <option value="sw">Swahili</option>
-                    <option value="fr">French</option>
-                    <option value="es">Spanish</option>
-                    <option value="ar">Arabic</option>
-                    <option value="zh">Chinese</option>
-                    <option value="nl">Dutch</option>
-                    <option value="de">German</option>
-                    <option value="hi">Hindi</option>
-                    <option value="it">Italian</option>
-                    <option value="ja">Japanese</option>
-                    <option value="ko">Korean</option>
-                    <option value="pt">Portuguese</option>
-                    <option value="ru">Russian</option>
-                    <option value="tr">Turkish</option>
-                  </select>
-                </div>
-                <label class="toggle" id="micWrap"><input type="checkbox" id="mic" checked> Include my mic</label>
-                <label class="toggle"><input type="checkbox" id="denoise" checked> Clean audio</label>
-                <label class="toggle" title="Translate any language to English"><input type="checkbox" id="translate"> Translate → English</label>
-              </div>
-
-              <div class="row" id="deviceWrap">
-                <div class="field" style="flex:1 1 240px">
-                  <label for="device">Other people's audio (what you hear)</label>
-                  <select id="device"><option value="auto">Auto · current default output</option></select>
-                </div>
-                <div class="field" style="flex:1 1 240px">
-                  <label for="micDevice">Your microphone</label>
-                  <select id="micDevice"><option value="auto">Auto · default microphone</option></select>
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <div class="actions" id="liveActions">
-            <button class="btn go" id="startBtn">
-              <svg class="ico" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8V4z" fill="currentColor" stroke="none"/></svg>
-              Start recording
-            </button>
-            <button class="btn stop" id="stopBtn" disabled>
-              <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
-              Stop
-            </button>
+    <div class="scroller" id="scroller">
+      <!-- ============ RECORD ============ -->
+      <section id="view-record" class="wrap">
+        <div id="setup">
+          <div class="hero" id="heroLive">
+            <button class="rec-btn" id="startBtn" aria-label="Start recording"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg></button>
+            <h2>Ready to record</h2>
+            <p>Open your meeting in Meet, Zoom, Teams or anything else, then start. You'll see both sides — you and the other people — as they speak.</p>
+            <div class="hk-hint"><span id="hkWord2">Press</span> <kbd id="hkLabel2">Ctrl+Alt+R</kbd> to record a meeting from any app</div>
+            <div class="hk-hint" id="dictHint" style="margin-top:6px">Dictate into any text field: <span id="dkWord">hold or tap</span> <kbd id="dkLabel2">Ctrl+Shift</kbd></div>
           </div>
 
-          <div class="actions hidden" id="fileActions">
+          <div class="hidden" id="heroFile">
             <input type="file" id="fileInput" accept="audio/*,video/*" class="hidden">
-            <button class="btn ghost" id="fileBtn">
-              <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
-              Choose audio / video file
-            </button>
-            <button class="btn stop hidden" id="fileStopBtn">
-              <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
-              Cancel
-            </button>
-            <span class="hint">Transcribed locally, then deleted automatically.</span>
-          </div>
-
-          <div class="banner" id="notice" role="status"></div>
-          <div class="recording" id="recording" aria-hidden="true">
-            <div class="mic"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg></div>
-            <div class="bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-            <span class="rec-label" id="recLabel">Listening…</span>
-          </div>
-
-          <div class="saved" id="saved" aria-live="polite" style="display:none"></div>
-          <div id="feed" aria-live="polite">
-            <div class="empty" id="empty">
-              <h2>Ready when you are</h2>
-              <p>Open <b>Advanced options</b> above if you want to change accuracy, language, or audio source,
-              then <b>Start recording</b> and join your meeting — Meet, Zoom, Teams, WhatsApp, anything.
-              When you stop, the transcript is kept in <b>History</b> — choose what to save (.txt, .srt, audio)
-              whenever you want.</p>
+            <div class="dropzone" id="dropzone">
+              <svg class="ico" viewBox="0 0 24 24" style="width:34px;height:34px"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+              <h2>Drop an audio or video file</h2>
+              <p>Transcribed on this PC, then the file is deleted automatically.</p>
+              <button class="btn primary" id="fileBtn">Choose a file</button>
             </div>
           </div>
-        </section>
 
-        <!-- ============ HISTORY ============ -->
-        <section id="view-history" hidden>
-          <div id="historyList"></div>
-          <div id="historyDetail" hidden></div>
-        </section>
-
-        <!-- ============ SETTINGS ============ -->
-        <section id="view-settings" hidden>
-          <div class="seg" id="settingsTabs">
-            <button data-tab="general" aria-selected="true">General</button>
-            <button data-tab="models" aria-selected="false">Models</button>
-            <button data-tab="advanced" aria-selected="false">Advanced</button>
-            <button data-tab="about" aria-selected="false">About</button>
+          <div class="row" style="justify-content:center; margin:6px 0 18px">
+            <div class="seg" role="tablist" aria-label="Source">
+              <button role="tab" id="modeLive" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/></svg>Live meeting</button>
+              <button role="tab" id="modeFile" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Upload file</button>
+            </div>
           </div>
 
-          <div class="panel" id="tab-general">
-            <div class="set-row">
-              <div class="lbl"><b>Global hotkey</b><span id="hotkeyModeHint">Press to start, press again to stop</span></div>
-              <div class="hotkey-input">
-                <input type="text" id="hotkeyInput" value="ctrl+alt+r" spellcheck="false">
+          <div class="card">
+            <h3>Accuracy</h3>
+            <p class="help" id="modelHelp">Bigger models hear more words but take longer. <b>Accurate</b> keeps up with a live meeting on most laptops.</p>
+            <div class="models" id="models" role="radiogroup" aria-label="Accuracy"></div>
+            <div class="grid2" style="margin-top:14px">
+              <div class="field"><label for="language">Language</label>
+                <select id="language">
+                  <option value="">Auto-detect</option><option value="en" selected>English</option><option value="sw">Swahili</option>
+                  <option value="fr">French</option><option value="es">Spanish</option><option value="ar">Arabic</option><option value="zh">Chinese</option>
+                  <option value="nl">Dutch</option><option value="de">German</option><option value="hi">Hindi</option><option value="it">Italian</option>
+                  <option value="ja">Japanese</option><option value="ko">Korean</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="tr">Turkish</option>
+                </select></div>
+              <div class="field" id="micWrap"><label>Sources</label>
+                <label class="check" style="min-height:var(--tap)"><input type="checkbox" id="mic" checked> Include my microphone</label></div>
+            </div>
+            <details class="more" id="more">
+              <summary>More options</summary>
+              <div class="body">
+                <div class="grid2" id="deviceWrap">
+                  <div class="field"><label for="device">Remote audio — what you hear</label><select id="device"><option value="auto">Auto · current default output</option></select></div>
+                  <div class="field"><label for="micDevice">Your microphone</label><select id="micDevice"><option value="auto">Auto · default microphone</option></select></div>
+                </div>
+                <div class="row">
+                  <label class="check" title="Tested on noisy audio: this usually lowers accuracy, because Whisper is already trained on noise. Only try it if a recording is very hissy."><input type="checkbox" id="denoise"> Reduce background noise <span class="chip">can lower accuracy</span></label>
+                  <label class="check" title="Translate any language into English"><input type="checkbox" id="translate"> Translate to English</label>
+                </div>
               </div>
-            </div>
-            <div class="field-warning hidden" id="hotkeyWarning"></div>
-            <div class="set-row">
-              <div class="lbl"><b>Push-to-talk</b><span>Hold the hotkey to record, release to stop. Meetings run long, so <b>toggle mode is recommended</b> — push-to-talk suits short dictation bursts instead.</span></div>
-              <label class="switch"><input type="checkbox" id="setPushToTalk"><span class="track"></span></label>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>Cancel hotkey</b><span>Discard the in-progress recording without saving anything</span></div>
-              <div class="hotkey-input">
-                <input type="text" id="cancelHotkeyInput" value="esc" spellcheck="false">
-              </div>
-            </div>
-            <div class="field-warning hidden" id="cancelHotkeyWarning"></div>
-            <div class="set-row">
-              <div class="lbl"><b>Launch at Windows startup</b><span>Runs in the background from boot — no need to open this window. Off unless you turn it on.</span></div>
-              <label class="switch"><input type="checkbox" id="setAutostart"><span class="track"></span></label>
-            </div>
+            </details>
           </div>
+        </div>
 
-          <div class="panel hidden" id="tab-models">
-            <div class="set-row">
-              <div class="lbl"><b>Default accuracy</b><span>Used to prefill new sessions</span></div>
-              <select id="setModel" style="width:150px"><option value="tiny">Tiny</option><option value="base">Base</option><option value="small" selected>Small</option></select>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>Default language</b><span>Used to prefill new sessions</span></div>
-              <select id="setLanguage" style="width:150px">
-                <option value="">Auto-detect</option><option value="en" selected>English</option>
-                <option value="sw">Swahili</option><option value="fr">French</option><option value="es">Spanish</option>
-              </select>
-            </div>
+        <div class="warning banner" id="notice" role="status"></div>
+        <div class="card saved hidden" id="saved"></div>
+        <div class="feed" id="feed" aria-label="Transcript">
+          <div class="listening-row hidden" id="listening"><span class="ghost-bars"><i></i><i></i><i></i><i></i></span><span id="listeningText">Listening…</span></div>
+        </div>
+      </section>
+
+      <!-- ============ LIBRARY ============ -->
+      <section id="view-library" class="wrap hidden">
+        <div id="libList">
+          <div class="lib-head">
+            <div class="searchbox"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input" id="libSearch" type="search" placeholder="Search recordings" aria-label="Search recordings"></div>
           </div>
-
-          <div class="panel hidden" id="tab-advanced">
-            <div class="set-row">
-              <div class="lbl"><b>Auto-save .txt after every recording</b><span>Writes the plain-text transcript to Documents automatically, no click needed. Save .srt / audio / cleaned text stay manual.</span></div>
-              <label class="switch"><input type="checkbox" id="setAutoSaveTxt" checked><span class="track"></span></label>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>Keep meeting audio in History</b><span>Lets you save audio later, and play it back from History</span></div>
-              <label class="switch"><input type="checkbox" id="setSaveAudio" checked><span class="track"></span></label>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>History limit</b><span>How many past sessions to keep</span></div>
-              <input type="number" id="setHistoryLimit" min="1" max="200" style="width:80px" value="20">
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>Auto-clean with AI</b><span>Run local-AI cleanup automatically when a session finishes</span></div>
-              <label class="switch"><input type="checkbox" id="setAutoClean"><span class="track"></span></label>
-            </div>
+          <div class="seg filter" id="libFilter" role="group" aria-label="Show">
+            <button data-f="all" aria-pressed="true">All</button><button data-f="meet" aria-pressed="false">Meetings</button><button data-f="dict" aria-pressed="false">Dictations</button>
           </div>
+          <div id="libItems"></div>
+        </div>
+        <div id="libDetail" class="hidden"></div>
+      </section>
 
-          <div class="panel hidden" id="tab-about">
-            <div class="set-row">
-              <div class="lbl"><b>Version</b><span>Local Meet Transcriber</span></div><span>v4.0</span>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>App data folder</b><span>Settings and the local session cache</span></div>
-              <button class="mini-btn" id="openAppData">Open</button>
-            </div>
-            <div class="set-row">
-              <div class="lbl"><b>Documents folder</b><span>Where exported files (.txt/.srt/audio) are saved</span></div>
-              <button class="mini-btn" id="openDocuments">Open</button>
-            </div>
-          </div>
+      <!-- ============ SETTINGS ============ -->
+      <section id="view-settings" class="wrap narrow hidden">
+        <div class="seg tabs" id="settingsTabs" role="tablist">
+          <button role="tab" data-tab="general" aria-selected="true">General</button>
+          <button role="tab" data-tab="dictation" aria-selected="false">Dictation</button>
+          <button role="tab" data-tab="transcription" aria-selected="false">Meetings</button>
+          <button role="tab" data-tab="storage" aria-selected="false">Storage</button>
+          <button role="tab" data-tab="about" aria-selected="false">About</button>
+        </div>
 
-          <button class="btn go" id="settingsSave" style="width:100%; margin-top:4px">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
-            Save settings
-          </button>
-          <div class="save-hint" id="settingsSavedHint"></div>
-        </section>
+        <div class="card" id="tab-general">
+          <div class="set-row"><div class="lbl"><b>Global hotkey</b><span id="hotkeyModeHint">Press to start, press again to stop</span></div>
+            <input class="input hk" type="text" id="hotkeyInput" value="ctrl+alt+r" spellcheck="false" aria-label="Global hotkey"></div>
+          <div class="warning hidden" id="hotkeyWarning"></div>
+          <div class="set-row"><div class="lbl"><b>Push-to-talk</b><span>Hold the hotkey to record, release to stop. Meetings run long, so toggle mode is recommended.</span></div>
+            <label class="switch"><input type="checkbox" id="setPushToTalk" aria-label="Push-to-talk"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Cancel hotkey</b><span>Throw away the recording in progress without saving</span></div>
+            <input class="input hk" type="text" id="cancelHotkeyInput" value="esc" spellcheck="false" aria-label="Cancel hotkey"></div>
+          <div class="warning hidden" id="cancelHotkeyWarning"></div>
+          <div class="set-row"><div class="lbl"><b>Launch at Windows startup</b><span>Runs in the tray from boot. Off unless you turn it on.</span></div>
+            <label class="switch"><input type="checkbox" id="setAutostart" aria-label="Launch at startup"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Appearance</b><span>Dark, light, or follow Windows</span></div>
+            <select id="setTheme" style="width:150px" aria-label="Appearance"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
+        </div>
 
+        <div class="card hidden" id="tab-dictation">
+          <div class="set-row"><div class="lbl"><b>Dictation</b><span>Press a hotkey, speak, and the text is typed into whatever app you're in.</span></div>
+            <label class="switch"><input type="checkbox" id="dEnabled" aria-label="Enable dictation"><span class="track"></span></label></div>
+          <div class="callout warn hidden" id="handyRunning"><svg class="ico" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <span><b>Handy is still running.</b> If both apps use the same hotkey, every dictation is typed twice. Quit Handy (and turn off its “Launch at startup”) before relying on this one.</span></div>
+
+          <div class="sub-h">Hotkey</div>
+          <div class="set-row"><div class="lbl"><b>Dictation hotkey</b><span>Modifier-only keys like <kbd>ctrl+shift</kbd> work. Pressing another key with them (Ctrl+Shift+T) cancels quietly.</span></div>
+            <input class="input hk" type="text" id="dHotkey" value="ctrl+shift" spellcheck="false" aria-label="Dictation hotkey"></div>
+          <div class="warning hidden" id="dHotkeyWarning"></div>
+          <div class="set-row"><div class="lbl"><b>How it starts and stops</b><span id="dModeHint"></span></div>
+            <select id="dMode" style="width:230px" aria-label="Activation mode">
+              <option value="hold_or_toggle">Hold, or tap to toggle</option><option value="hold">Hold to talk</option><option value="toggle">Press to start, press to stop</option></select></div>
+          <div class="set-row"><div class="lbl"><b>Tap vs hold</b><span>Held longer than this = push-to-talk; shorter = tap (keeps recording)</span></div>
+            <input class="input" type="number" id="dHoldMs" min="100" max="1500" step="50" style="width:100px; text-align:center" aria-label="Hold threshold in milliseconds"></div>
+
+          <div class="sub-h">Speech engine</div>
+          <div id="dEngines" role="radiogroup" aria-label="Dictation engine"></div>
+          <div class="set-row"><div class="lbl"><b>Language</b><span>Whisper engines only. Parakeet detects the language itself.</span></div>
+            <select id="dLanguage" style="width:170px" aria-label="Dictation language"><option value="">Auto-detect</option><option value="en">English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="es">Spanish</option><option value="ar">Arabic</option><option value="zh">Chinese</option><option value="de">German</option><option value="hi">Hindi</option><option value="pt">Portuguese</option></select></div>
+
+          <div class="sub-h">Typing it out</div>
+          <div class="set-row"><div class="lbl"><b>Insert method</b><span>Ctrl+V works almost everywhere. Use Ctrl+Shift+V for terminals, or “type” to never touch the clipboard.</span></div>
+            <select id="dPasteMethod" style="width:200px" aria-label="Insert method"><option value="ctrl_v">Paste (Ctrl+V)</option><option value="ctrl_shift_v">Paste (Ctrl+Shift+V)</option><option value="type">Type it out</option></select></div>
+          <div class="set-row"><div class="lbl"><b>Your clipboard</b><span>Put your previous clipboard back afterwards, or leave the dictated text on it</span></div>
+            <select id="dClipboard" style="width:200px" aria-label="Clipboard handling"><option value="restore">Restore what I had</option><option value="copy">Leave the text on it</option></select></div>
+          <div class="set-row"><div class="lbl"><b>Paste delay</b><span>Milliseconds to wait around the paste. Raise it if an app misses the text.</span></div>
+            <input class="input" type="number" id="dDelay" min="0" max="500" step="10" style="width:100px; text-align:center" aria-label="Paste delay in milliseconds"></div>
+          <div class="set-row"><div class="lbl"><b>Add a space after</b><span>Handy if you dictate sentence after sentence</span></div>
+            <label class="switch"><input type="checkbox" id="dTrailing" aria-label="Append trailing space"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Remove “um” and “uh”</b><span>Filler words are dropped before typing</span></div>
+            <label class="switch"><input type="checkbox" id="dFillers" aria-label="Remove filler words"><span class="track"></span></label></div>
+          <div class="set-row" style="display:block"><div class="lbl"><b>My words</b><span>Names and jargon, one per line. Near-misses are corrected to this spelling (“wangiru” → “Wanjiru”).</span></div>
+            <textarea class="input" id="dWords" spellcheck="false" style="margin-top:10px" aria-label="Custom words" placeholder="Wanjiru Kamau&#10;Kubernetes"></textarea></div>
+
+          <div class="sub-h">Feedback and resources</div>
+          <div class="set-row"><div class="lbl"><b>Recording pill</b><span>Where it shows while you dictate</span></div>
+            <select id="dOverlayPos" style="width:150px" aria-label="Overlay position"><option value="bottom">Bottom</option><option value="top">Top</option><option value="none">Hidden</option></select></div>
+          <div class="set-row"><div class="lbl"><b>Show words as I speak</b><span>Live text in the pill (Parakeet)</span></div>
+            <label class="switch"><input type="checkbox" id="dLive" aria-label="Live text"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Start / stop sounds</b><span>A short beep when recording starts and stops</span></div>
+            <label class="switch"><input type="checkbox" id="dSounds" aria-label="Sounds"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Keep the microphone open</b><span>Never clips your first word, but Windows shows the mic as in use all the time</span></div>
+            <label class="switch"><input type="checkbox" id="dAlwaysOn" aria-label="Always-on microphone"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Free the model after</b><span>Minutes idle before Parakeet is unloaded from memory (0 = never). It reloads in a couple of seconds.</span></div>
+            <input class="input" type="number" id="dUnload" min="0" max="120" style="width:100px; text-align:center" aria-label="Unload minutes"></div>
+          <div class="set-row"><div class="lbl"><b>Save dictations to the Library</b><span>Searchable, with the audio kept per your Storage settings</span></div>
+            <label class="switch"><input type="checkbox" id="dHistory" aria-label="Save dictations to library"><span class="track"></span></label></div>
+
+          <div class="sub-h">Try it</div>
+          <textarea class="input" id="dTry" placeholder="Click here, then use your dictation hotkey and talk…" aria-label="Try dictation here"></textarea>
+          <div class="dict-state" id="dState" role="status"></div>
+
+          <div class="sub-h">Coming from Handy</div>
+          <div class="callout" id="handyBox"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <div style="flex:1"><div id="handyText">Looking for Handy…</div>
+              <div class="row" style="margin-top:10px"><button class="btn primary sm" id="handyImport">Import my Handy settings and history</button></div></div></div>
+        </div>
+
+        <div class="card hidden" id="tab-transcription">
+          <div class="set-row" style="display:block; border:0; padding-bottom:6px"><div class="lbl"><b>Default accuracy</b><span>Used to prefill new recordings</span></div>
+            <div class="models" id="setModels" role="radiogroup" aria-label="Default accuracy" style="margin-top:12px"></div></div>
+          <div class="set-row"><div class="lbl"><b>Default language</b><span>Used to prefill new recordings</span></div>
+            <select id="setLanguage" style="width:170px" aria-label="Default language"><option value="">Auto-detect</option><option value="en" selected>English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="es">Spanish</option><option value="ar">Arabic</option><option value="zh">Chinese</option><option value="de">German</option><option value="hi">Hindi</option><option value="pt">Portuguese</option></select></div>
+          <div class="set-row"><div class="lbl"><b>Label who spoke</b><span>Adds “You:” and “Remote:” to saved .txt, .srt and .md files when both sides were recorded</span></div>
+            <label class="switch"><input type="checkbox" id="setSpeakerLabels" checked aria-label="Label who spoke"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Clean up with AI automatically</b><span>Runs the local AI pass when a recording finishes</span></div>
+            <label class="switch"><input type="checkbox" id="setAutoClean" aria-label="Auto clean"><span class="track"></span></label></div>
+        </div>
+
+        <div class="card hidden" id="tab-storage">
+          <div class="set-row"><div class="lbl"><b>Save a .txt after every recording</b><span>Written to Documents\Meet Transcriber automatically</span></div>
+            <label class="switch"><input type="checkbox" id="setAutoSaveTxt" checked aria-label="Auto-save txt"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>Keep meeting audio</b><span>Lets you play it back, re-run it with a better model, or save it later</span></div>
+            <label class="switch"><input type="checkbox" id="setSaveAudio" checked aria-label="Keep audio"><span class="track"></span></label></div>
+          <div class="set-row"><div class="lbl"><b>History limit</b><span>How many recordings to keep</span></div>
+            <input class="input" type="number" id="setHistoryLimit" min="1" max="200" value="20" style="width:90px; text-align:center" aria-label="History limit"></div>
+          <div class="set-row"><div class="lbl"><b>App data folder</b><span>Settings and the local recording cache</span></div><button class="btn sm" id="openAppData">Open</button></div>
+          <div class="set-row"><div class="lbl"><b>Documents folder</b><span>Where exported files are saved</span></div><button class="btn sm" id="openDocuments">Open</button></div>
+        </div>
+
+        <div class="card hidden" id="tab-about">
+          <div class="set-row"><div class="lbl"><b>Local Meet Transcriber</b><span>Version 1.1 · Whisper speech recognition with Silero voice detection</span></div></div>
+          <div class="set-row"><div class="lbl"><b>Your privacy</b><span>Audio and transcripts never leave this PC. The only network use is a one-time model download if you choose the Turbo model.</span></div></div>
+          <div class="set-row"><div class="lbl"><b>Consent</b><span>Recording a call without everyone's knowledge is illegal in many places. You are responsible for getting consent.</span></div></div>
+        </div>
+
+        <div class="savebar"><button class="btn primary" id="settingsSave"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Save settings</button><span class="savehint" id="settingsSavedHint" role="status"></span></div>
+      </section>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="dock-inner">
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <button class="btn danger" id="stopBtn"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>Stop</button>
+        <button class="btn quiet sm" id="cancelBtn" title="Discard this recording">Discard</button>
       </div>
     </div>
+    <button class="btn sm jump hidden" id="jump">↓ Jump to latest</button>
   </main>
 </div>
+<div class="toast" id="toast" role="status"></div>
+<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-let es = null, timerInt = null, t0 = 0, mode = 'live', view = 'app';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEMO = /[?&]demo=/.test(location.search);
 
-/* ---- theme ---- */
-$('themeBtn').onclick = () => {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  try{ localStorage.setItem('mt-theme', next); }catch(e){}
-};
-
-/* ---- sidebar (mobile) ---- */
-$('menuToggle').onclick = () => $('sidebar').classList.toggle('show');
-
-function setBusy(on){ $('spin').style.display = on ? 'inline-block':'none'; $('dot').style.display = on ? 'none':'inline-block'; }
-function fmtElapsed(ms){ const s=Math.floor(ms/1000); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
-function startTimer(elapsedMs){ t0=Date.now()-(elapsedMs||0); if(timerInt) return; timerInt=setInterval(()=>{ $('timer').textContent=fmtElapsed(Date.now()-t0); },500); }
-function stopTimer(){ clearInterval(timerInt); timerInt=null; }
-function setStatus(s,state){ $('status').textContent=s; $('dot').classList.toggle('live',state==='live'); $('dot').classList.toggle('busy',state==='busy'); setBusy(state==='busy'); }
-
-const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function scrollFeed(){ const m=document.querySelector('.scroller'); m.scrollTop=m.scrollHeight; }
-
-function addLine(time, text){
-  $('empty')?.remove();
-  const div=document.createElement('div'); div.className='line';
-  div.innerHTML='<span class="ts"></span><span class="tx"></span>';
-  div.querySelector('.ts').textContent=time;
-  const tx=div.querySelector('.tx'); $('feed').appendChild(div);
-  if(REDUCED){ tx.textContent=text; scrollFeed(); return; }
-  const caret=document.createElement('span'); caret.className='caret'; tx.appendChild(caret);
-  let i=0; const step=Math.max(6,Math.min(20,Math.round(650/Math.max(text.length,1))));
-  const t=setInterval(()=>{ i+=2; caret.insertAdjacentText('beforebegin',text.slice(i-2,i)); scrollFeed();
-    if(i>=text.length){ clearInterval(t); caret.remove(); } }, step);
-}
-function showRecording(on,status){ $('recording').classList.toggle('show',on);
-  if(on) $('recLabel').textContent=(status==='transcribing')?'Transcribing…':'Listening…'; }
-function showNotice(msg){ const n=$('notice');
-  n.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span></span>';
-  n.querySelector('span').textContent=msg; n.classList.add('show'); }
-function showEmptyResult(){
-  const box=$('saved'); box.style.display='block';
-  box.innerHTML=`<h3><svg class="ico" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> No speech captured</h3>
-    <p class="folder">Nothing was kept. If you were in a meeting, choose the correct <b>Audio source</b> in Advanced options and try again — Bluetooth headsets often go silent during calls, so picking your speakers usually fixes it.</p>`;
-}
-
-async function loadDevices(){
-  try{
-    const d=await (await fetch('/devices')).json(); if(!d.ok) return;
-    (d.loopback||[]).forEach(x=>{ const o=document.createElement('option'); o.value=x.index; o.textContent=x.name.replace(/ \[Loopback\]$/,''); $('device').appendChild(o); });
-    (d.inputs||[]).forEach(x=>{ const o=document.createElement('option'); o.value=x.index; o.textContent=x.name; $('micDevice').appendChild(o); });
-  }catch(e){}
-}
-loadDevices();
-
-/* ---- file-type icons (reused by Saved panel + History list) ---- */
-function fileIcon(kind){
-  const paths = {
-    txt: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
-    srt: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2M7 13h6"/>',
-    wav: '<path d="M3 10v4"/><path d="M7 6v12"/><path d="M11 3v18"/><path d="M15 7v10"/><path d="M19 10v4"/>',
-    clean: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'
+/* ---------------------------------------------------------------- demo ----
+   ?demo=1 stubs the backend so every screen can be exercised (and screenshotted)
+   without a microphone. The real render code runs unchanged. */
+if(DEMO){
+  const mk=(id,d,kind,dur,n,src,prev,spk)=>({session_id:id,kind,created_at:d,duration_s:dur,count:n,source_name:src,has_audio:true,has_clean:false,model:'small',speakers:spk,preview:prev});
+  const now=new Date(), iso=(dd,h,m)=>{const x=new Date(now);x.setDate(x.getDate()-dd);x.setHours(h,m,0,0);return x.toISOString().slice(0,19)};
+  const HIST=[mk('2026-11-21_09-02-11_aaaaaa',iso(0,9,2),'live',1843,96,null,'Good morning everyone, thanks for joining the call today. Let’s start with the budget review…',true),
+    mk('2026-11-20_16-30-00_bbbbbb',iso(1,16,30),'live',612,41,null,'Can you repeat the deadline for the migration of the billing service?',true),
+    mk('2026-11-20_11-10-00_cccccc',iso(1,11,10),'file',2210,120,'Sermon-2026-11-16.mp4','Welcome everyone. Today we are going to look at the book of Ruth…',false),
+    mk('2026-11-14_14-00-00_dddddd',iso(7,14,0),'live',305,18,null,'I will update the Kubernetes configuration and send the pull request tonight.',true),
+    {...mk('2026-11-21_09-40-00_eeeeee',iso(0,9,40),'dictation',6.4,1,'Dictation','Please send the updated proposal to the finance team before the end of the day.',false),model:'parakeet-v3'},
+    {...mk('2026-11-21_08-15-00_ffffff',iso(0,8,15),'dictation',9.1,1,'Dictation (from Handy)','Remind me to call the supplier about the delayed shipment and ask for a revised delivery schedule.',false),model:'handy'}];
+  const L=[['Remote','Good morning everyone, thanks for joining the call today.'],['Remote','Let’s start with the budget review for the third quarter.'],['You','Yes.'],
+    ['Remote','Sarah from the Nairobi office will present the product roadmap on Thursday.'],['You','Sounds good to me, I have a couple of questions about the timeline.'],
+    ['Remote','Please go ahead, we have plenty of time before the next meeting.'],['You','Can you repeat the deadline for the migration of the billing service?'],
+    ['Remote','The deadline is the end of next month, and the engineering team is confident.'],['You','Okay.'],['You','I will update the Kubernetes configuration and send the pull request tonight.'],
+    ['Remote','Perfect, then we can ship the release candidate on Friday morning.'],['Remote','Any other business before we wrap up?'],['You','No.'],['Remote','Great, thank you all, have a wonderful afternoon.']];
+  let tt=1.2; const LINES=L.map((x,i)=>{const s=tt; tt+=2.2+x[1].length*.055; return {idx:i+1,start:+s.toFixed(1),end:+(tt-.8).toFixed(1),text:x[1],speaker:x[0],wall:''}});
+  const json=(o,c=200)=>Promise.resolve(new Response(JSON.stringify(o),{status:c,headers:{'Content-Type':'application/json'}}));
+  const S={dictation_enabled:true,dictation_hotkey:'<ctrl>+<shift>',dictation_mode:'hold_or_toggle',dictation_hold_ms:300,dictation_engine:'parakeet-v3',dictation_language:'',paste_method:'ctrl_v',clipboard_handling:'restore',paste_delay_ms:60,append_trailing_space:false,filler_removal:true,custom_words:['Wanjiru Kamau','Kubernetes'],overlay_position:'bottom',overlay_live:true,dictation_sounds:false,dictation_always_on:false,model_unload_minutes:5,dictation_history:true,save_audio:true,auto_ai_clean:false,hotkey:'<ctrl>+<alt>+r',cancel_hotkey:'<esc>',push_to_talk:false,theme:'dark',default_model:'small',default_language:'en',history_limit:20,auto_save_txt:true,speaker_labels:true};
+  window.fetch=(url,opt)=>{
+    const u=String(url);
+    if(u.startsWith('/devices')) return json({ok:true,loopback:[{index:1,name:'Speakers (Realtek Audio)'},{index:2,name:'Headphones (RBT-SPEAKER)'}],inputs:[{index:3,name:'Microphone Array (AMD Audio)'},{index:4,name:'Headset Mic (RBT-SPEAKER)'}]});
+    if(u.startsWith('/history')) return json({ok:true,sessions:HIST});
+    if(u.startsWith('/settings')) return json({ok:true,settings:S,hotkey_warning:null,cancel_hotkey_warning:null});
+    if(u.startsWith('/autostart')) return json({ok:true,enabled:false});
+    if(u.startsWith('/dictation/status')) return json({ok:true,available:true,state:'idle',using:'parakeet-v3',last_text:'',engines:[
+      {id:'parakeet-v3',label:'Parakeet v3',desc:'Fastest and very accurate. Detects the language itself.',languages:'25 European languages incl. English, French, German, Spanish, Portuguese, Russian',available:true,cached:true,job:null},
+      {id:'tiny',label:'Whisper Tiny',desc:'Very fast, least accurate.',languages:'99 languages',available:true,cached:true,job:null},
+      {id:'base',label:'Whisper Base',desc:'Fast and decent.',languages:'99 languages',available:true,cached:true,job:null},
+      {id:'small',label:'Whisper Small',desc:'Accurate, about 4 s per phrase on a laptop CPU.',languages:'99 languages',available:true,cached:true,job:null},
+      {id:'turbo',label:'Whisper Turbo',desc:'Most accurate Whisper; too slow to dictate with on a laptop CPU.',languages:'99 languages',available:true,cached:false,job:'downloading'}]});
+    if(u.startsWith('/handy/detect')) return json({ok:true,found:true,running:true,history_entries:10});
+    if(u.startsWith('/handy/import')) return json({ok:true,imported:9,skipped:1,settings:{}});
+    if(u.startsWith('/status')) return json({ok:true,status:'idle',active:false,count:0,elapsed:null});
+    if(/^\/session\/[^/]+$/.test(u)&&!(opt&&opt.method)){const e=HIST.find(h=>u.endsWith(h.session_id))||HIST[0];
+      return json({ok:true,session:{...e,lines:e.speakers?LINES:LINES.map(l=>({...l,speaker:null})),clean_text:null}});}
+    if(u.includes('/retranscribe')||u.startsWith('/start')||u.startsWith('/upload')) return json({ok:true});
+    if(u.startsWith('/stop')||u.startsWith('/cancel')) return json({ok:true});
+    return json({ok:true});
   };
-  return paths[kind] || paths.txt;
+  window.EventSource=function(){
+    const es={onmessage:null,close(){this.dead=true}}; let i=0, step=0; const q=new URLSearchParams(location.search).get('demo');
+    const send=o=>{ if(!es.dead&&es.onmessage) es.onmessage({data:JSON.stringify(o)}) };
+    setTimeout(()=>send({type:'status',status:'listening'}),150);
+    const lv=setInterval(()=>{ if(es.dead) return clearInterval(lv); step++;
+      const talk=Math.floor(i/2)%2; send({type:'levels',you:talk&&step%7<5?0.03+Math.random()*.06:0.0008,remote:!talk&&step%7<5?0.04+Math.random()*.08:0.0006}); },250);
+    const tick=setInterval(()=>{ if(es.dead) return clearInterval(tick); if(i<LINES.length) send({type:'line',...LINES[i++]}); else if(q==='done'){clearInterval(tick); send({type:'status',status:'stopped',session_id:HIST[0].session_id,count:LINES.length,has_audio:true,auto_saved_txt:true,folder:'C:\\Users\\you\\Documents\\Meet Transcriber'})} },2200);
+    return es;
+  };
 }
 
-/* ---- History page (list + click-through detail) ---- */
-function historyRowLabel(s){ return s.kind === 'file' ? (s.source_name || 'Uploaded file') : 'Live meeting'; }
+/* ---------------------------------------------------------------- utils --- */
+const ICON={
+  txt:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+  md:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 17v-4l2 2 2-2v4"/>',
+  srt:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2M7 13h6"/>',
+  wav:'<path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/>',
+  clean:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  down:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3"/>',
+  back:'<path d="m15 18-6-6 6-6"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', mic:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/>',
+  type:'<path d="M4 7h16M12 7v12M8 19h8"/>',
+  warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'
+};
+const ico=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+function el(tag,attrs,...kids){ const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){ if(k==='class') e.className=v; else if(k==='text') e.textContent=v; else if(k==='html') e.innerHTML=v; else if(k.startsWith('on')) e[k]=v; else e.setAttribute(k,v); }
+  kids.flat().forEach(c=>c!=null&&e.append(c.nodeType?c:document.createTextNode(c))); return e; }
+const fmtTime=s=>{ s=Math.max(0,Math.floor(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':':'')+String(m).padStart(h?2:2,'0')+':'+String(x).padStart(2,'0'); };
+const J=(r)=>r.json().catch(()=>({}));
+let toastT; function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1700); }
+function say(msg){ $('srStatus').textContent=msg; }
+function dayLabel(d){ const a=new Date(d); const t=new Date(); const y=new Date(); y.setDate(t.getDate()-1);
+  const same=(p,q)=>p.toDateString()===q.toDateString(); if(same(a,t)) return 'Today'; if(same(a,y)) return 'Yesterday';
+  return a.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'}); }
 
-function renderHistoryRow(s){
-  const row = document.createElement('div'); row.className = 'hlist-item'; row.dataset.id = s.session_id;
+/* ---------------------------------------------------------------- theme --- */
+function applyTheme(t){ let r=t; if(t==='system') r=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+  document.documentElement.setAttribute('data-theme',r); try{localStorage.setItem('mt-theme',t)}catch(e){} }
+$('themeBtn').onclick=()=>{ const cur=document.documentElement.getAttribute('data-theme'); const n=cur==='dark'?'light':'dark'; applyTheme(n); $('setTheme').value=n; };
+$('setTheme').onchange=()=>applyTheme($('setTheme').value);
+try{ $('setTheme').value=localStorage.getItem('mt-theme')||'dark'; }catch(e){}
+$('menuToggle').onclick=()=>$('sidebar').classList.toggle('show');
 
-  const main = document.createElement('div'); main.className = 'hlist-main';
-  const title = document.createElement('span'); title.className = 'hlist-title';
-  title.textContent = historyRowLabel(s);   // textContent -- source_name can be an arbitrary uploaded filename
-  const when = s.created_at ? new Date(s.created_at).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : '';
-  const dur = s.duration_s != null ? fmtElapsed(s.duration_s * 1000) : '--:--';
-  const meta = document.createElement('span'); meta.className = 'hlist-meta';
-  meta.textContent = `${when} · ${dur} · ${s.count} line${s.count===1?'':'s'}`;
-  main.appendChild(title); main.appendChild(meta);
-
-  const actions = document.createElement('div'); actions.className = 'hlist-actions';
-  actions.innerHTML = `
-    <a href="/session/${s.session_id}/export/txt" download title="Save .txt" onclick="event.stopPropagation()">TXT</a>
-    <a href="/session/${s.session_id}/export/srt" download title="Save .srt" onclick="event.stopPropagation()">SRT</a>
-    ${s.has_audio ? `<a href="/session/${s.session_id}/export/audio" download title="Save audio" onclick="event.stopPropagation()">WAV</a>` : ''}
-    <button class="hlist-del" title="Remove from History">✕</button>`;
-  actions.querySelector('.hlist-del').onclick = (e) => { e.stopPropagation(); deleteSession(s.session_id); };
-
-  row.appendChild(main); row.appendChild(actions);
-  row.onclick = () => openHistoryDetail(s.session_id);
-  return row;
-}
-
-async function renderHistoryList(){
-  let d; try{ d = await (await fetch('/history')).json(); }catch(e){ d = {ok:false}; }
-  const list = $('historyList'); list.innerHTML = '';
-  if(!d.ok || !d.sessions || !d.sessions.length){ list.innerHTML = '<div class="hist-empty">No sessions yet</div>'; return; }
-  d.sessions.forEach(s => list.appendChild(renderHistoryRow(s)));
-}
-
-async function deleteSession(id){
-  await fetch(`/session/${id}`, {method:'DELETE'});
-  renderHistoryList();
-}
-
-async function openHistoryDetail(id){
-  let d; try{ d = await (await fetch(`/session/${id}`)).json(); }catch(e){ return; }
-  if(!d.ok) return;
-  const s = d.session;
-  $('historyList').hidden = true;
-  const box = $('historyDetail'); box.hidden = false; box.innerHTML = '';
-
-  const back = document.createElement('button');
-  back.className = 'mini-btn'; back.textContent = '← Back to History';
-  back.onclick = () => { box.hidden = true; $('historyList').hidden = false; };
-  box.appendChild(back);
-
-  const panel = document.createElement('div'); panel.className = 'panel'; panel.style.marginTop = '12px';
-  if(s.has_audio){
-    const audio = document.createElement('audio'); audio.controls = true; audio.src = `/session/${id}/audio`;
-    panel.appendChild(audio);
-  }
-  const files = document.createElement('div'); files.className = 'files'; files.style.marginTop = s.has_audio ? '12px' : '0';
-  files.innerHTML = `
-    <a href="/session/${id}/export/txt" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('txt')+'</svg>'} Save .txt</a>
-    <a href="/session/${id}/export/srt" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('srt')+'</svg>'} Save .srt</a>
-    ${s.has_audio ? `<a href="/session/${id}/export/audio" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('wav')+'</svg>'} Save audio</a>` : ''}
-    ${s.clean_text ? `<a href="/session/${id}/export/clean" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('clean')+'</svg>'} Save cleaned text</a>` : ''}`;
-  panel.appendChild(files);
-  box.appendChild(panel);
-
-  const feed = document.createElement('div'); feed.className = 'detail-feed';
-  (s.lines || []).forEach(ln => {
-    const div = document.createElement('div'); div.className = 'line';
-    const ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = ln.wall || '';
-    const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = ln.text;   // textContent -- transcript text is untrusted
-    div.appendChild(ts); div.appendChild(tx);
-    feed.appendChild(div);
+/* ---------------------------------------------------------------- models --- */
+const MODELS=[
+  {id:'tiny',  name:'Fast',      sub:'Tiny',  desc:'Quick drafts. Misses more words.', live:true},
+  {id:'base',  name:'Balanced',  sub:'Base',  desc:'Good for clear, close audio.', live:true},
+  {id:'small', name:'Accurate',  sub:'Small', desc:'Best live choice for meetings.', live:true, tag:'Recommended'},
+  {id:'turbo', name:'Best',      sub:'Turbo', desc:'Highest accuracy, but slower than real time on most laptops. One-time 1.6 GB download.', live:false, tag:'After the call'}
+];
+let selModel='small';
+function renderModels(host, name, onPick, liveOnly){
+  host.innerHTML='';
+  MODELS.forEach(m=>{
+    const disabled = liveOnly && !m.live;
+    const input=el('input',{type:'radio',name,value:m.id}); if(disabled) input.disabled=true;
+    input.checked = m.id===selModel;
+    input.onchange=()=>{ selModel=m.id; onPick&&onPick(m.id); };
+    const lab=el('label',{class:'model', title: disabled?'Too slow for live use — pick it for an uploaded file, or re-run a recording from Library.':''},
+      input, el('b',{text:m.name}), el('span',{class:'sub',text:m.sub}), el('span',{class:'desc',text:m.desc}),
+      m.tag?el('span',{class:'tag',text:m.tag}):null);
+    host.appendChild(lab);
   });
-  box.appendChild(feed);
 }
+function refreshModels(){ renderModels($('models'),'model',null,mode==='live'); }
 
-/* ---- settings ---- */
-let currentSettings = {};
-function prettyHotkey(raw){
-  return (raw || '').replace(/[<>]/g,'').split('+').filter(Boolean)
-    .map(s=>s[0].toUpperCase()+s.slice(1)).join('+');
-}
-function toHotkeyTag(input){
-  let hk = input.trim().toLowerCase();
-  if(hk && !hk.startsWith('<')){
-    hk = hk.split('+').map(p => p.length>1 ? `<${p}>` : p).join('+');
-  }
-  return hk;
-}
-function refreshHotkeyUI(){
-  const ptt = !!currentSettings.push_to_talk;
-  $('hotkeyLabel').textContent = prettyHotkey(currentSettings.hotkey);
-  $('hotkeyModeWord').textContent = ptt ? 'Hold' : 'Press';
-  $('hotkeyModeHint').textContent = ptt ? 'Hold to record, release to stop'
-                                        : 'Press to start, press again to stop';
-}
-function showFieldWarning(el, warning){
-  if(warning){ el.classList.remove('hidden'); el.textContent = '⚠ ' + warning; }
-  else{ el.classList.add('hidden'); el.textContent = ''; }
-}
-let hotkeyCheckTimer;
-async function checkHotkeyRisk(inputEl, warnEl){
-  const combo = toHotkeyTag(inputEl.value);
-  try{
-    const d = await (await fetch('/hotkey-risk?combo=' + encodeURIComponent(combo))).json();
-    showFieldWarning(warnEl, d.warning);
-  }catch(e){}
-}
-$('hotkeyInput').addEventListener('input', () => { clearTimeout(hotkeyCheckTimer);
-  hotkeyCheckTimer = setTimeout(() => checkHotkeyRisk($('hotkeyInput'), $('hotkeyWarning')), 250); });
-$('cancelHotkeyInput').addEventListener('input', () => { clearTimeout(hotkeyCheckTimer);
-  hotkeyCheckTimer = setTimeout(() => checkHotkeyRisk($('cancelHotkeyInput'), $('cancelHotkeyWarning')), 250); });
+/* ---------------------------------------------------------------- state --- */
+let es=null, timerInt=null, t0=0, mode='live', view='record', running=false, connectedAt=0, runKind='live';
+const CTRLS=['language','mic','denoise','translate','device','micDevice','startBtn','fileBtn','modeLive','modeFile'];
 
-async function loadSettingsUI(){
-  try{
-    const d = await (await fetch('/settings')).json();
-    if(!d.ok) return;
-    currentSettings = d.settings;
-    $('setAutoSaveTxt').checked = currentSettings.auto_save_txt !== false;
-    $('setSaveAudio').checked = !!currentSettings.save_audio;
-    $('setAutoClean').checked = !!currentSettings.auto_ai_clean;
-    $('setPushToTalk').checked = !!currentSettings.push_to_talk;
-    $('setModel').value = currentSettings.default_model || 'small';
-    $('setLanguage').value = currentSettings.default_language || 'en';
-    $('setHistoryLimit').value = currentSettings.history_limit || 20;
-    $('hotkeyInput').value = prettyHotkey(currentSettings.hotkey || '<ctrl>+<alt>+r').toLowerCase();
-    $('cancelHotkeyInput').value = prettyHotkey(currentSettings.cancel_hotkey || '<esc>').toLowerCase();
-    $('model').value = currentSettings.default_model || 'small';
-    if(currentSettings.default_language) $('language').value = currentSettings.default_language;
-    showFieldWarning($('hotkeyWarning'), d.hotkey_warning);
-    showFieldWarning($('cancelHotkeyWarning'), d.cancel_hotkey_warning);
-    refreshHotkeyUI();
-  }catch(e){}
-  try{
-    const a = await (await fetch('/autostart')).json();
-    if(a.ok) $('setAutostart').checked = !!a.enabled;
-  }catch(e){}
-}
-loadSettingsUI();
-
-function setSettingsTab(tab){
-  ['general','models','advanced','about'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==tab));
-  document.querySelectorAll('#settingsTabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab===tab)));
-}
-document.querySelectorAll('#settingsTabs button').forEach(b => b.onclick = () => setSettingsTab(b.dataset.tab));
-
-$('settingsSave').onclick = async () => {
-  const hk = toHotkeyTag($('hotkeyInput').value);
-  const cancelHk = toHotkeyTag($('cancelHotkeyInput').value);
-  const patch = {
-    auto_save_txt: $('setAutoSaveTxt').checked,
-    save_audio: $('setSaveAudio').checked,
-    auto_ai_clean: $('setAutoClean').checked,
-    push_to_talk: $('setPushToTalk').checked,
-    default_model: $('setModel').value,
-    default_language: $('setLanguage').value,
-    hotkey: hk || currentSettings.hotkey,
-    cancel_hotkey: cancelHk || currentSettings.cancel_hotkey,
-    history_limit: parseInt($('setHistoryLimit').value, 10) || 20,
-  };
-  try{
-    const r = await fetch('/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(patch)});
-    const d = await r.json();
-    if(d.ok){
-      currentSettings = d.settings;
-      showFieldWarning($('hotkeyWarning'), d.hotkey_warning);
-      showFieldWarning($('cancelHotkeyWarning'), d.cancel_hotkey_warning);
-      refreshHotkeyUI();
-    }
-    await fetch('/autostart', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({enabled: $('setAutostart').checked})});
-    $('settingsSavedHint').textContent = 'Saved.';
-    setTimeout(()=>{ $('settingsSavedHint').textContent=''; }, 1400);
-  }catch(e){ $('settingsSavedHint').textContent = 'Could not save.'; }
-};
-
-$('openAppData').onclick = () => fetch('/open-folder/appdata', {method:'POST'});
-$('openDocuments').onclick = () => fetch('/open-folder/documents', {method:'POST'});
-
-/* ---- Saved panel (per-kind export, replaces the old always-bundled save) ---- */
-function showSaved(d){
-  const box=$('saved'); box.style.display='block';
-  const id = d.session_id;
-  const subtitle = d.auto_saved_txt
-    ? `<svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> .txt auto-saved to <span title="${d.folder||''}">Documents\\Meet Transcriber</span>`
-    : 'Kept in History. Nothing is written to disk until you choose to save it below.';
-  box.innerHTML=`
-    <h3><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Recording finished &middot; ${d.count} line${d.count===1?'':'s'}</h3>
-    <p class="folder auto-clean-note">${subtitle}</p>
-    <div class="files">
-      <a href="/session/${id}/export/txt" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('txt')+'</svg>'} ${d.auto_saved_txt ? 'Re-download .txt' : 'Save .txt'}</a>
-      <a href="/session/${id}/export/srt" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('srt')+'</svg>'} Save .srt</a>
-      ${d.has_audio ? `<a href="/session/${id}/export/audio" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('wav')+'</svg>'} Save audio</a>` : ''}
-      ${!d.clean ? `<button id="cleanBtn">${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('clean')+'</svg>'} Clean up with local AI</button>`
-                 : `<a href="/session/${id}/export/clean" download>${'<svg class="ico" viewBox="0 0 24 24">'+fileIcon('clean')+'</svg>'} Save cleaned text</a>`}
-    </div>
-    <div id="cleanMsg"></div>`;
-  const b=$('cleanBtn'); if(b) b.onclick=()=>runCleanup(id);
-}
-async function runCleanup(id){
-  const msg=$('cleanMsg'), btn=$('cleanBtn'); if(btn) btn.disabled=true;
-  msg.textContent='Cleaning with local AI… (first run can take a minute)';
-  try{
-    const r=await fetch(`/session/${id}/export/clean`);
-    if(r.ok){
-      msg.innerHTML='✓ Cleaned and saved.';
-      if(btn){ const a=document.createElement('a'); a.href=`/session/${id}/export/clean`; a.setAttribute('download','');
-        a.innerHTML=btn.innerHTML.replace('Clean up with local AI','Save cleaned text'); btn.replaceWith(a); }
-    } else {
-      const d = await r.json().catch(()=>({}));
-      if(d.error==='ollama_not_running'){ msg.innerHTML=`Local AI not found. Install <b>Ollama</b> from <a href="https://ollama.com" target="_blank" rel="noopener">ollama.com</a>, then run <code>ollama pull llama3.2</code> and try again.`; }
-      else { msg.textContent='⚠ '+(d.error||'cleanup failed'); }
-      if(btn) btn.disabled=false;
-    }
-  }catch(e){ msg.textContent='⚠ '+e; if(btn) btn.disabled=false; }
-}
-
-const CTRLS=['model','language','mic','denoise','translate','device','micDevice','startBtn','fileBtn'];
-function connect(){
-  es=new EventSource('/stream');
-  es.onmessage=e=>{
-    const d=JSON.parse(e.data);
-    if(d.type==='line') addLine(d.wall,d.text);
-    else if(d.type==='notice') showNotice(d.msg);
-    else if(d.type==='status'){
-      const live=d.status==='listening', active=live||d.status==='transcribing';
-      const busy=['loading model','opening audio','transcribing','uploading…','starting…','saving…'].includes(d.status);
-      setStatus(d.status, live?'live':(busy?'busy':'idle'));
-      showRecording(active,d.status);
-      if(active && !timerInt) startTimer();
-      if(d.status==='stopped'){ stopTimer(); es.close(); finished(d); }
-      if(d.status.startsWith('error')){ stopTimer(); es.close(); finished(); }
-    }
-  };
-}
-
-function running(){ CTRLS.forEach(i=>$(i).disabled=true); $('stopBtn').disabled=false; $('fileStopBtn').classList.remove('hidden'); }
-function finished(d){ CTRLS.forEach(i=>$(i).disabled=false); $('stopBtn').disabled=true; $('fileStopBtn').classList.add('hidden');
-  $('recording').classList.remove('show'); if(d&&d.session_id) showSaved(d); else if(d&&d.empty) showEmptyResult(); }
-
-/* ---- view / mode router ---- */
-function refreshNav(){
-  $('navLive').setAttribute('aria-current', String(view==='app' && mode==='live'));
-  $('navFile').setAttribute('aria-current', String(view==='app' && mode==='file'));
-  $('navHistory').setAttribute('aria-current', String(view==='history'));
-}
 function setView(v){
-  view = v;
-  $('view-app').hidden = view!=='app';
-  $('view-history').hidden = view!=='history';
-  $('view-settings').hidden = view!=='settings';
-  $('topmeta').hidden = view!=='app';
-  if(view==='app'){ $('pageTitle').textContent='Local Meet Transcriber'; $('pageSub').textContent='Live capture, file transcription & local AI cleanup'; }
-  else if(view==='history'){ $('pageTitle').textContent='History'; $('pageSub').textContent='Past sessions — play back, or save the files you want';
-    $('historyDetail').hidden=true; $('historyList').hidden=false; renderHistoryList(); }
-  else if(view==='settings'){ $('pageTitle').textContent='Settings'; $('pageSub').textContent='Hotkey, models, history, and about'; loadSettingsUI(); }
-  refreshNav();
+  view=v;
+  ['record','library','settings'].forEach(x=>$('view-'+x).classList.toggle('hidden',x!==v));
+  $('navRecord').setAttribute('aria-current',v==='record'?'page':'false');
+  $('navLibrary').setAttribute('aria-current',v==='library'?'page':'false');
+  $('navSettings').setAttribute('aria-current',v==='settings'?'page':'false');
+  const T={record:['Record', mode==='live'?'Capture a meeting from your speakers and microphone':'Transcribe an audio or video file'],
+    library:['Library','Past recordings — play back, search and save the files you want'],settings:['Settings','Hotkey, accuracy, storage']};
+  $('pageTitle').textContent=T[v][0]; $('pageSub').textContent=T[v][1];
+  $('livebar').classList.toggle('show', v==='record' && (running||$('livebar').dataset.keep==='1'));
+  $('dock').classList.toggle('show', v==='record' && running && runKind==='live');
+  if(v==='library'){ $('libDetail').classList.add('hidden'); $('libList').classList.remove('hidden'); renderLibrary(); }
+  if(v==='settings') loadSettingsUI();
   $('sidebar').classList.remove('show');
 }
+$('navRecord').onclick=()=>setView('record'); $('navLibrary').onclick=()=>setView('library'); $('navSettings').onclick=()=>setView('settings');
+
 function setMode(m){
   mode=m; const live=m==='live';
-  $('liveActions').classList.toggle('hidden',!live); $('fileActions').classList.toggle('hidden',live);
+  $('modeLive').setAttribute('aria-selected',String(live)); $('modeFile').setAttribute('aria-selected',String(!live));
+  $('heroLive').classList.toggle('hidden',!live); $('heroFile').classList.toggle('hidden',live);
   $('micWrap').classList.toggle('hidden',!live); $('deviceWrap').classList.toggle('hidden',!live);
-  $('advSummary').textContent = live ? 'Advanced options for this recording' : 'Advanced options for this file';
-  $('panelModeLabel').querySelector('span').textContent = live ? 'Live meeting' : 'Upload file';
-  setView('app');
+  if(live && !MODELS.find(x=>x.id===selModel).live) selModel='small';
+  $('modelHelp').innerHTML = live
+    ? 'Bigger models hear more words but take longer. <b>Accurate</b> keeps up with a live meeting on most laptops.'
+    : 'For files there is no deadline, so <b>Best</b> (Turbo) is worth the wait if accuracy matters.';
+  refreshModels(); setView('record');
 }
-$('navLive').onclick=()=>setMode('live');
-$('navFile').onclick=()=>setMode('file');
-$('navHistory').onclick=()=>setView('history');
-$('settingsBtn').onclick=()=>setView('settings');
+$('modeLive').onclick=()=>!running&&setMode('live'); $('modeFile').onclick=()=>!running&&setMode('file');
 
-$('startBtn').onclick=async()=>{
-  $('feed').innerHTML=''; $('saved').style.display='none'; $('notice').classList.remove('show'); $('timer').textContent='00:00';
-  setStatus('starting…','busy'); running();
-  try{
-    const r=await fetch('/start',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:$('model').value,language:$('language').value,mic:$('mic').checked,denoise:$('denoise').checked,translate:$('translate').checked,device:$('device').value,micDevice:$('micDevice').value})});
-    if(!r.ok){ setStatus('busy — already running','idle'); finished(); return; }
-    connect();
-  }catch(e){ setStatus('error','idle'); finished(); }
-};
-$('stopBtn').onclick=async()=>{ setStatus('saving…','busy'); await fetch('/stop',{method:'POST'}); };
-$('fileStopBtn').onclick=async()=>{ setStatus('saving…','busy'); await fetch('/stop',{method:'POST'}); };
+/* ---------------------------------------------------------------- run UI --- */
+function setRunState(text, kind){ // kind: live | busy | idle
+  $('recText').textContent=text;
+  $('recState').className='rec-state '+(kind==='live'?'live':kind==='busy'?'busy':'');
+  $('recDot').classList.toggle('hidden',kind==='busy'); $('recDot').classList.toggle('live',kind==='live');
+  $('recSpin').classList.toggle('hidden',kind!=='busy');
+  $('sideRec').classList.toggle('show',kind==='live'||kind==='busy'); $('sideRecText').textContent=kind==='live'?'Recording '+fmtTime((Date.now()-t0)/1000):text;
+  say(text);
+}
+function startTimer(ms){ t0=Date.now()-(ms||0); if(timerInt) return; timerInt=setInterval(()=>{ const s=fmtTime((Date.now()-t0)/1000); $('timer').textContent=s; if($('sideRec').classList.contains('show')&&$('recState').classList.contains('live')) $('sideRecText').textContent='Recording '+s; },500); }
+function stopTimer(){ clearInterval(timerInt); timerInt=null; }
+function beginRun(kind){
+  running=true; runKind=kind; CTRLS.forEach(i=>$(i).disabled=true);
+  $('setup').classList.add('hidden'); $('saved').classList.add('hidden'); $('notice').classList.remove('show');
+  $('feed').querySelectorAll('.turn').forEach(n=>n.remove()); lastTurn=null;
+  $('listening').classList.remove('hidden'); $('timer').textContent='00:00';
+  $('meters').classList.toggle('hidden',kind!=='live'); $('runChip').textContent=(MODELS.find(m=>m.id===selModel)||{}).name+' · '+selModel;
+  $('livebar').dataset.keep='1'; $('dock').classList.toggle('show',kind==='live'); $('livebar').classList.add('show');
+  resetMeters(); setView('record');
+}
+function endRun(d){
+  running=false; CTRLS.forEach(i=>$(i).disabled=false); stopTimer();
+  $('dock').classList.remove('show'); $('listening').classList.add('hidden'); $('sideRec').classList.remove('show');
+  $('livebar').classList.remove('show'); $('livebar').dataset.keep='0'; $('jump').classList.add('hidden');
+  // A finished recording keeps its transcript on screen with the saved card on top;
+  // everything else (empty, discarded, error) goes straight back to the setup panel.
+  if(d&&d.session_id){ showSaved(d); sc().scrollTop=0; }
+  else { $('setup').classList.remove('hidden'); if(d&&d.empty) showEmpty(d); else if(d&&d.cancelled) toast('Recording discarded'); }
+  refreshCount();
+}
+function newRecording(){
+  $('saved').classList.add('hidden'); $('feed').querySelectorAll('.turn').forEach(n=>n.remove()); lastTurn=null;
+  $('setup').classList.remove('hidden'); sc().scrollTop=0;
+}
 
-$('fileBtn').onclick=()=>$('fileInput').click();
-$('fileInput').onchange=async()=>{
-  const file=$('fileInput').files[0]; if(!file) return;
-  $('feed').innerHTML=''; $('saved').style.display='none'; $('notice').classList.remove('show'); $('timer').textContent='00:00';
-  setStatus('uploading…','busy'); running();
-  const fd=new FormData(); fd.append('file',file); fd.append('model',$('model').value); fd.append('language',$('language').value); fd.append('denoise',$('denoise').checked); fd.append('translate',$('translate').checked);
-  try{ const r=await fetch('/upload',{method:'POST',body:fd}); const d=await r.json().catch(()=>({}));
-    if(!r.ok||!d.ok){ setStatus(d.error==='already running'?'busy':'upload failed','idle'); finished(); } else connect();
-  }catch(e){ setStatus('upload error','idle'); finished(); }
-  $('fileInput').value='';
-};
+/* ---------------------------------------------------------------- feed ---- */
+let lastTurn=null;
+function buildParagraph(ln, opts={}){
+  const p=el('p'); p.dataset.start=ln.start; p.dataset.end=ln.end;
+  if(opts.seek){ p.className='seekable'; p.tabIndex=0; p.title='Play from '+fmtTime(ln.start); }
+  return p;
+}
+function turnShell(spk, t){
+  const cls=spk==='You'?'you':spk==='Remote'?'remote':'plain';
+  const who=el('div',{class:'who'}, spk?el('b',{text:spk}):null, el('span',{class:'t',text:fmtTime(t)}));
+  const body=el('div',{class:'bubble'});
+  return {spk, cls, el:el('div',{class:'turn '+cls}, who, body), body, end:t};
+}
+function addLiveLine(d){
+  $('listening').classList.add('hidden');
+  const spk=d.speaker||null;
+  if(!(lastTurn && lastTurn.spk===spk && d.start-lastTurn.end<25)){
+    lastTurn=turnShell(spk,d.start); $('feed').insertBefore(lastTurn.el,$('listening'));
+  }
+  lastTurn.end=d.end; const p=buildParagraph(d); lastTurn.body.appendChild(p);
+  const instant = REDUCED || (Date.now()-connectedAt)<700;
+  if(instant){ p.textContent=d.text; } else typeInto(p,d.text);
+  if(stick()) scrollDown();
+}
+function typeInto(p,text){
+  const caret=el('span',{class:'caret'}); p.appendChild(caret); let i=0;
+  const step=Math.max(6,Math.min(18,Math.round(600/Math.max(text.length,1))));
+  const t=setInterval(()=>{ i+=2; caret.insertAdjacentText('beforebegin',text.slice(i-2,i)); if(stick()) scrollDown(); if(i>=text.length){ clearInterval(t); caret.remove(); } },step);
+}
+const sc=()=>$('scroller');
+function stick(){ return sc().scrollHeight-sc().scrollTop-sc().clientHeight<140; }
+function scrollDown(){ sc().scrollTop=sc().scrollHeight; $('jump').classList.add('hidden'); }
+sc().addEventListener('scroll',()=>{ if(running&&view==='record') $('jump').classList.toggle('hidden',stick()); });
+$('jump').onclick=scrollDown;
 
-/* ---- attach to a session already running (e.g. started via the global
-   hotkey while this window was closed or hidden) so opening/showing the
-   window always reflects reality instead of assuming idle. ---- */
-(async function attachIfActive(){
-  try{
-    const r = await fetch('/status'); const d = await r.json();
-    if(d.active){
-      running();
-      const live = d.status==='listening';
-      setStatus(d.status, live?'live':'busy');
-      showRecording(true, d.status);
-      startTimer((d.elapsed||0)*1000);
-      connect();
+/* levels + waveform */
+const WAVE_N=30; const waveBars=[]; for(let i=0;i<WAVE_N;i++){ const b=el('i'); $('wave').appendChild(b); waveBars.push(b); }
+const pct=v=>{ const db=20*Math.log10(Math.max(v,1e-5)); return Math.max(0,Math.min(1,(db+58)/46)); };
+let deadYou=0, deadRem=0;
+function resetMeters(){ $('lvYou').style.width='0'; $('lvRemote').style.width='0'; waveBars.forEach(b=>b.style.height='10%'); deadYou=deadRem=0; $('mYou').classList.remove('dead'); $('mRemote').classList.remove('dead'); }
+function onLevels(d){
+  const y=pct(d.you), r=pct(d.remote);
+  $('lvYou').style.width=(y*100)+'%'; $('lvRemote').style.width=(r*100)+'%';
+  const lvl=Math.max(y,r); waveBars.shift().remove?.(); const b=el('i'); b.style.height=(10+lvl*90)+'%'; $('wave').appendChild(b); waveBars.push(b);
+  // A side that has been flat for ~20 s while the other is active is flagged — the usual "one-sided recording" failure.
+  deadYou = d.you<0.002 ? deadYou+1 : 0; deadRem = d.remote<0.002 ? deadRem+1 : 0;
+  $('mYou').classList.toggle('dead', deadYou>80 && deadRem<4 && $('mic').checked);
+  $('mRemote').classList.toggle('dead', deadRem>80 && deadYou<4);
+}
+function showNotice(msg){ const n=$('notice'); n.innerHTML=ico('warn'); n.append(el('span',{text:msg})); n.classList.add('show'); }
+
+/* ---------------------------------------------------------------- stream -- */
+function connect(){
+  connectedAt=Date.now(); es=new EventSource('/stream');
+  es.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    if(d.type==='line') addLiveLine(d);
+    else if(d.type==='levels') onLevels(d);
+    else if(d.type==='notice') showNotice(d.msg);
+    else if(d.type==='status'){
+      const st=d.status||'';
+      const label={ 'listening':'Recording', 'loading model':'Loading model…', 'downloading model':'Downloading model (one time)…',
+        'opening audio':'Opening audio…', 'transcribing':runKind==='live'?'Finishing last words…':'Transcribing…' }[st]||st;
+      const kind = st==='listening'?'live':(['loading model','downloading model','opening audio','transcribing'].includes(st)?'busy':'idle');
+      if(st && st!=='stopped' && !st.startsWith('error')){ setRunState(label,kind); $('listeningText').textContent = st==='listening'?'Listening…':label;
+        if(st==='listening' && !timerInt) startTimer(); }
+      if(st==='stopped'){ es.close(); endRun(d); }
+      if(st.startsWith('error')){ es.close(); endRun(); showNotice(st.replace(/^error:\s*/,'Something went wrong: ')); }
     }
+  };
+}
+
+/* ---------------------------------------------------------------- actions - */
+async function startLive(){
+  beginRun('live'); setRunState('Starting…','busy');
+  try{
+    const r=await fetch('/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      model:selModel,language:$('language').value,mic:$('mic').checked,denoise:$('denoise').checked,translate:$('translate').checked,
+      device:$('device').value,micDevice:$('micDevice').value})});
+    if(!r.ok){ endRun(); toast('Already running — stop the current recording first'); return; }
+    connect();
+  }catch(e){ endRun(); showNotice('Could not start: '+e); }
+}
+$('startBtn').onclick=startLive;
+$('stopBtn').onclick=async()=>{ setRunState('Saving…','busy'); $('dock').classList.remove('show'); await fetch('/stop',{method:'POST'}); };
+$('cancelBtn').onclick=async()=>{ if(!confirm('Discard this recording? Nothing will be saved.')) return; await fetch('/cancel',{method:'POST'}); };
+
+async function uploadFile(file){
+  if(!file) return; beginRun('file'); setRunState('Uploading…','busy');
+  const fd=new FormData(); fd.append('file',file); fd.append('model',selModel); fd.append('language',$('language').value);
+  fd.append('denoise',$('denoise').checked); fd.append('translate',$('translate').checked);
+  try{ const r=await fetch('/upload',{method:'POST',body:fd}); const d=await J(r);
+    if(!r.ok||!d.ok){ endRun(); toast(d.error==='already running'?'Already running':'Upload failed'); } else connect();
+  }catch(e){ endRun(); toast('Upload error'); }
+  $('fileInput').value='';
+}
+$('fileBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=()=>uploadFile($('fileInput').files[0]);
+const dz=$('dropzone');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.classList.remove('over'); }));
+dz.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) uploadFile(f); });
+
+function showSaved(d){
+  const id=d.session_id, box=$('saved'); box.classList.remove('hidden'); box.innerHTML='';
+  box.append(el('h3',{html:ico('check')+' Saved to Library · '+d.count+' line'+(d.count===1?'':'s')}));
+  box.append(el('div',{class:'where',html:d.auto_saved_txt?ico('check','')+' .txt saved to Documents\\Meet Transcriber':'Kept in Library. Nothing is written to disk until you save it.'}));
+  const row=el('div',{class:'row'});
+  row.append(el('button',{class:'btn primary',text:'New recording',onclick:newRecording}));
+  row.append(el('button',{class:'btn',text:'Open in Library',onclick:()=>{ setView('library'); openDetail(id); }}));
+  row.append(exportMenu(id,d.has_audio,false));
+  box.append(row);
+}
+function showEmpty(){
+  const box=$('saved'); box.classList.remove('hidden'); box.innerHTML='';
+  box.append(el('h3',{html:ico('warn')+' No speech captured'}));
+  box.append(el('p',{class:'help',text:'Nothing was kept. If you were in a meeting, open More options and choose the correct audio source — Bluetooth headsets often go silent during calls, so picking your speakers usually fixes it.'}));
+}
+
+/* ---------------------------------------------------------------- export -- */
+function exportMenu(id, hasAudio, hasClean){
+  const d=el('details',{class:'menu'});
+  d.append(el('summary',{class:'btn',html:ico('down')+'Export'}));
+  const pop=el('div',{class:'pop'});
+  const link=(kind,label,small)=>el('a',{href:`/session/${id}/export/${kind}`,download:'',html:ico(kind)+label+(small?`<small>${small}</small>`:'')});
+  pop.append(link('txt','Text','.txt'),link('md','Markdown','.md'),link('srt','Subtitles','.srt'));
+  if(hasAudio) pop.append(link('wav','Audio','.wav'));
+  if(hasAudio){ const a=pop.lastChild; a.href=`/session/${id}/export/audio`; }
+  pop.append(hasClean?link('clean','Cleaned text','.txt'):el('button',{html:ico('clean')+'Clean up with local AI',onclick:()=>{ d.open=false; runCleanup(id); }}));
+  d.append(pop); return d;
+}
+document.addEventListener('click',e=>document.querySelectorAll('details.menu[open]').forEach(m=>{ if(!m.contains(e.target)) m.open=false; }));
+async function runCleanup(id){
+  toast('Cleaning with local AI… first run can take a minute');
+  try{ const r=await fetch(`/session/${id}/export/clean`);
+    if(r.ok){ toast('Cleaned text saved'); if(!DEMO) openDetail(id); }
+    else{ const d=await J(r); toast(d.error==='ollama_not_running'?'Local AI not found — install Ollama from ollama.com, then run: ollama pull llama3.2':('Cleanup failed: '+(d.error||''))); }
+  }catch(e){ toast('Cleanup failed'); }
+}
+
+/* ---------------------------------------------------------------- library - */
+let HIST=[];
+async function refreshCount(){ try{ const d=await J(await fetch('/history')); HIST=d.sessions||[]; $('libCount').textContent=HIST.length||''; }catch(e){} }
+const titleOf=s=>s.kind==='file'?(s.source_name||'Uploaded file'):s.kind==='dictation'?((s.source_name||'Dictation')):'Live meeting';
+let libFilter='all';
+document.querySelectorAll('#libFilter button').forEach(b=>b.onclick=()=>{ libFilter=b.dataset.f;
+  document.querySelectorAll('#libFilter button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); renderLibrary(); });
+async function renderLibrary(){
+  await refreshCount();
+  const q=$('libSearch').value.trim().toLowerCase(); const host=$('libItems'); host.innerHTML='';
+  const list=HIST.filter(s=>(libFilter==='all'||(libFilter==='dict')===(s.kind==='dictation'))
+    && (!q||[titleOf(s),s.preview||'',s.speakers?'you remote':''].join(' ').toLowerCase().includes(q)));
+  if(!HIST.length){ host.append(el('div',{class:'empty',html:`<svg class="ico big-ico" viewBox="0 0 24 24">${ICON.mic}</svg><h2>No recordings yet</h2><p>Your finished recordings show up here, with search, playback and exports.</p>`},
+    el('button',{class:'btn primary',text:'Start a recording',onclick:()=>setView('record')}))); return; }
+  if(!list.length){ host.append(el('div',{class:'noresults',html:q?`No recordings match “<b></b>”.<br>Try fewer words, or search for a name you remember hearing.`:'Nothing here yet.'})); if(q) host.querySelector('b').textContent=q; return; }
+  let day=''; list.forEach(s=>{
+    const dl=dayLabel(s.created_at); if(dl!==day){ day=dl; host.append(el('div',{class:'day',text:dl})); }
+    const when=new Date(s.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    const meta=(s.kind==='dictation'?[when, s.duration_s!=null?fmtTime(s.duration_s):'--:--']:[when, s.duration_s!=null?fmtTime(s.duration_s):'--:--', s.count+' line'+(s.count===1?'':'s')]).join(' · ');
+    const row=el('div',{class:'item',role:'button',tabindex:'0'},
+      el('span',{class:'ic',html:ico(s.kind==='file'?'file':s.kind==='dictation'?'type':'mic')}),
+      el('div',{class:'main'},
+        el('div',{class:'title'}, el('span',{text:titleOf(s)}), s.speakers?el('span',{class:'chip you',text:'You + Remote'}):null, s.model?el('span',{class:'chip',text:s.model}):null),
+        el('div',{class:'meta',text:meta}), s.preview?el('div',{class:'prev',text:s.preview}):null),
+      el('div',{class:'acts'},
+        s.kind==='dictation'?el('button',{class:'icon-btn',title:'Copy text','aria-label':'Copy dictated text',html:ico('copy'),onclick:async e=>{ e.stopPropagation();
+          try{ const d=await J(await fetch('/session/'+s.session_id)); const t=(d.session.lines||[]).map(l=>l.text).join(' ');
+            await navigator.clipboard.writeText(t); toast('Copied'); }catch(err){ toast('Could not copy'); } }}):null,
+        el('button',{class:'icon-btn',title:'Delete','aria-label':'Delete recording',html:ico('trash'),onclick:e=>{ e.stopPropagation(); confirmDelete(row,s); }})));
+    row.onclick=()=>openDetail(s.session_id);
+    row.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openDetail(s.session_id); } };
+    host.append(row);
+  });
+}
+$('libSearch').oninput=renderLibrary;
+function confirmDelete(row,s){
+  const acts=row.querySelector('.acts'); acts.style.opacity=1; acts.innerHTML='';
+  acts.append(el('span',{class:'meta',text:'Delete?'}),
+    el('button',{class:'btn sm danger',text:'Delete',onclick:async e=>{ e.stopPropagation(); await fetch('/session/'+s.session_id,{method:'DELETE'}); toast('Deleted'); renderLibrary(); }}),
+    el('button',{class:'btn sm',text:'Keep',onclick:e=>{ e.stopPropagation(); renderLibrary(); }}));
+}
+
+/* detail viewer: search, speaker filter, follow-audio, click-to-seek */
+let cur=null, audioEl=null, matches=[], matchI=0;
+async function openDetail(id){
+  let d; try{ d=await J(await fetch('/session/'+id)); }catch(e){ return; } if(!d.ok){ toast('Could not open that recording'); return; }
+  const s=d.session; cur={s, filter:'all', q:'', view:'convo'};
+  $('libList').classList.add('hidden'); const box=$('libDetail'); box.classList.remove('hidden'); box.innerHTML='';
+  const hasSpk=(s.lines||[]).some(l=>l.speaker);
+  const head=el('div',{class:'viewer-head'},
+    el('button',{class:'icon-btn','aria-label':'Back to Library',title:'Back',html:ico('back'),onclick:()=>{ if(audioEl) audioEl.pause(); box.classList.add('hidden'); $('libList').classList.remove('hidden'); }}),
+    el('div',{style:'flex:1;min-width:200px'}, el('h2',{text:titleOf(s)}),
+      el('div',{class:'meta'}, [new Date(s.created_at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+        s.duration_s!=null?fmtTime(s.duration_s):'--:--', (s.lines||[]).length+' lines'].join(' · '),
+        s.model?el('span',{class:'chip',text:s.model}):null, hasSpk?el('span',{class:'chip you',text:'You + Remote'}):null)));
+  const acts=el('div',{class:'row',style:'flex:none; gap:8px'});
+  acts.append(el('button',{class:'btn',html:ico('copy')+'Copy',onclick:copyAll}));
+  if(s.has_audio) acts.append(el('button',{class:'btn',title:'Re-run this recording with the Turbo model for the best accuracy. Takes a few minutes.',html:ico('bolt')+'Improve accuracy',onclick:()=>improve(id)}));
+  acts.append(exportMenu(id,s.has_audio,!!s.clean_text));
+  head.append(acts);
+  box.append(head);
+
+  audioEl=null;
+  if(s.has_audio){ audioEl=el('audio',{controls:'',preload:'metadata',src:`/session/${id}/audio`,'aria-label':'Recording playback'}); box.append(el('div',{class:'card',style:'padding:10px 12px'},audioEl)); }
+
+  const search=el('input',{class:'input',type:'search',placeholder:'Search transcript','aria-label':'Search this transcript (Ctrl+F)',title:'Ctrl+F',id:'detSearch'});
+  const mc=el('span',{class:'matchcount',id:'matchCount'});
+  const bar=el('div',{class:'toolbar'}, el('div',{class:'searchbox',html:ico('search')},search,mc));
+  if(hasSpk){ const seg=el('div',{class:'seg',role:'group','aria-label':'Show'}); [['all','All'],['You','You'],['Remote','Remote']].forEach(([k,l])=>{
+      seg.append(el('button',{text:l,'aria-pressed':String(k==='all'),onclick:e=>{ cur.filter=k; seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget))); drawFeed(); }})); }); bar.append(seg); }
+  const tv=el('div',{class:'seg',role:'group','aria-label':'View'}); [['convo','Conversation'],['stamps','Timestamps']].forEach(([k,l])=>{
+      tv.append(el('button',{text:l,'aria-pressed':String(k==='convo'),onclick:e=>{ cur.view=k; tv.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget))); drawFeed(); }})); }); bar.append(tv);
+  box.append(bar);
+  box.append(el('div',{class:'viewer-feed feed',id:'vfeed','aria-label':'Transcript'}));
+
+  search.oninput=()=>{ cur.q=search.value.trim(); drawFeed(); };
+  search.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); stepMatch(e.shiftKey?-1:1); } if(e.key==='Escape'){ search.value=''; cur.q=''; drawFeed(); } };
+  drawFeed();
+  if(audioEl) audioEl.ontimeupdate=followAudio;
+}
+document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&view==='library'&&$('detSearch')){ e.preventDefault(); $('detSearch').focus(); $('detSearch').select(); } });
+
+function highlight(p, text, q){
+  p.textContent=''; if(!q){ p.textContent=text; return 0; }
+  const re=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'); let last=0, n=0, m;
+  while((m=re.exec(text))){ p.append(text.slice(last,m.index)); const mk=el('mark',{text:m[0]}); p.append(mk); matches.push(mk); last=m.index+m[0].length; n++; if(m[0].length===0) re.lastIndex++; }
+  p.append(text.slice(last)); return n;
+}
+function drawFeed(){
+  const host=$('vfeed'); host.innerHTML=''; matches=[]; matchI=0; const q=cur.q;
+  const lines=(cur.s.lines||[]).filter(l=>cur.filter==='all'||l.speaker===cur.filter);
+  const seekable=!!audioEl; let last=null;
+  lines.forEach(l=>{
+    const stamps=cur.view==='stamps'; const spk=l.speaker||null;
+    if(stamps || !(last&&last.spk===spk&&l.start-last.end<25)){
+      last=turnShell(spk,l.start);
+      if(stamps) last.el.className='turn plain';   // full-width rows: time + speaker + text
+      host.append(last.el);
+    }
+    last.end=l.end; const p=buildParagraph(l,{seek:seekable}); highlight(p,l.text,q); last.body.appendChild(p);
+    if(seekable){ const go=()=>{ audioEl.currentTime=l.start; audioEl.play(); }; p.onclick=go; p.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; }
+  });
+  if(!lines.length) host.append(el('div',{class:'noresults',text:cur.filter==='all'?'This recording has no transcript lines.':'No lines from '+cur.filter+' in this recording.'}));
+  if(q && !matches.length){ host.prepend(el('div',{class:'noresults',html:'No matches for “<b></b>”. Try fewer letters, or switch the speaker filter back to All.'})); host.querySelector('b').textContent=q; }
+  $('matchCount').textContent=q?(matches.length?`1 of ${matches.length}`:'0 matches'):''; if(matches.length) markCur();
+}
+function markCur(){ matches.forEach(m=>m.classList.remove('cur')); const m=matches[matchI]; if(m){ m.classList.add('cur'); m.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'}); $('matchCount').textContent=`${matchI+1} of ${matches.length}`; } }
+function stepMatch(d){ if(!matches.length) return; matchI=(matchI+d+matches.length)%matches.length; markCur(); }
+let lastPlaying=null;
+function followAudio(){
+  const t=audioEl.currentTime; const ps=[...document.querySelectorAll('#vfeed p[data-start]')]; let hit=null;
+  for(const p of ps){ if(+p.dataset.start<=t && t<=+p.dataset.end+0.6) hit=p; }
+  if(hit!==lastPlaying){ lastPlaying?.classList.remove('playing'); hit?.classList.add('playing'); lastPlaying=hit;
+    if(hit && !audioEl.paused) hit.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'}); }
+}
+function copyAll(){
+  const L=(cur.s.lines||[]); const any=L.some(l=>l.speaker); let out=[], c=null, buf=[];
+  L.forEach(l=>{ const sp=l.speaker||c||''; if(any&&sp!==c&&buf.length){ out.push((c?c+': ':'')+buf.join(' ')); buf=[]; } c=sp; buf.push(l.text); });
+  if(buf.length) out.push((any&&c?c+': ':'')+buf.join(' '));
+  const txt=any?out.join('\n\n'):L.map(l=>l.text).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Transcript copied')).catch(()=>{ const ta=el('textarea'); ta.value=txt; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Transcript copied'); });
+}
+async function improve(id){
+  if(running){ toast('Finish the current recording first'); return; }
+  try{ const r=await fetch(`/session/${id}/retranscribe`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'turbo'})}); const d=await J(r);
+    if(!r.ok||!d.ok){ toast(d.error||'Could not start'); return; }
+    selModel='turbo'; setMode('file'); beginRun('file'); setRunState('Starting…','busy'); connect();
+  }catch(e){ toast('Could not start'); }
+}
+
+/* ---------------------------------------------------------------- settings - */
+let currentSettings={};
+const prettyHotkey=raw=>(raw||'').replace(/[<>]/g,'').split('+').filter(Boolean).map(s=>s[0].toUpperCase()+s.slice(1)).join('+');
+function toHotkeyTag(input){ let hk=input.trim().toLowerCase(); if(hk&&!hk.startsWith('<')) hk=hk.split('+').map(p=>p.length>1?`<${p}>`:p).join('+'); return hk; }
+function refreshHotkeyUI(){
+  $('dkLabel').textContent=$('dkLabel2').textContent=prettyHotkey(currentSettings.dictation_hotkey)||'—';
+  $('dictHint').classList.toggle('hidden', currentSettings.dictation_enabled===false);
+  $('dkWord').textContent={hold_or_toggle:'hold or tap',hold:'hold',toggle:'press'}[currentSettings.dictation_mode||'hold_or_toggle'];
+  $('dModeHint').textContent={hold_or_toggle:'Hold to talk and release to finish; or tap once to start and tap again to stop.',hold:'Talk while you hold the keys.',toggle:'Press once to start, press again to stop.'}[$('dMode').value||'hold_or_toggle'];
+  const ptt=!!currentSettings.push_to_talk, w=ptt?'Hold':'Press';
+  $('hotkeyLabel').textContent=$('hkLabel2').textContent=prettyHotkey(currentSettings.hotkey);
+  $('hkWord2').textContent=w;
+  $('hotkeyModeHint').textContent=ptt?'Hold to record, release to stop':'Press to start, press again to stop';
+}
+function showWarn(elm,w){ if(w){ elm.classList.remove('hidden'); elm.innerHTML=ico('warn'); elm.append(el('span',{text:w})); } else { elm.classList.add('hidden'); elm.textContent=''; } }
+let hkT; async function checkHotkey(input,warn){ try{ const d=await J(await fetch('/hotkey-risk?combo='+encodeURIComponent(toHotkeyTag(input.value)))); showWarn(warn,d.warning); }catch(e){} }
+$('dHotkey').addEventListener('input',()=>{ clearTimeout(hkT); hkT=setTimeout(validateDictHotkey,250); });
+$('dMode').onchange=()=>refreshHotkeyUI();
+function validateDictHotkey(){
+  const tag=toHotkeyTag($('dHotkey').value); const parts=tag.replace(/[<>]/g,'').split('+').filter(Boolean); const mods=['ctrl','alt','shift','cmd'];
+  let w=null;
+  if(!parts.length) w='Choose a hotkey for dictation.';
+  else if(!parts.some(p=>mods.includes(p))) w='No Ctrl/Alt/Shift — this would trigger during ordinary typing.';
+  else if(parts.slice().sort().join()===((currentSettings.hotkey||'').replace(/[<>]/g,'').split('+').filter(Boolean)).sort().join()) w='Same as the meeting-recording hotkey — pick a different one.';
+  showWarn($('dHotkeyWarning'),w);
+}
+$('hotkeyInput').addEventListener('input',()=>{ clearTimeout(hkT); hkT=setTimeout(()=>checkHotkey($('hotkeyInput'),$('hotkeyWarning')),250); });
+$('cancelHotkeyInput').addEventListener('input',()=>{ clearTimeout(hkT); hkT=setTimeout(()=>checkHotkey($('cancelHotkeyInput'),$('cancelHotkeyWarning')),250); });
+
+async function loadSettingsUI(){
+  try{ const d=await J(await fetch('/settings')); if(!d.ok) return; const s=currentSettings=d.settings;
+    $('setAutoSaveTxt').checked=s.auto_save_txt!==false; $('setSaveAudio').checked=!!s.save_audio; $('setAutoClean').checked=!!s.auto_ai_clean;
+    $('setPushToTalk').checked=!!s.push_to_talk; $('setSpeakerLabels').checked=s.speaker_labels!==false;
+    $('dEnabled').checked=s.dictation_enabled!==false; $('dHotkey').value=prettyHotkey(s.dictation_hotkey||'').toLowerCase();
+    $('dMode').value=s.dictation_mode||'hold_or_toggle'; $('dHoldMs').value=s.dictation_hold_ms||300; $('dLanguage').value=s.dictation_language||'';
+    $('dPasteMethod').value=s.paste_method||'ctrl_v'; $('dClipboard').value=s.clipboard_handling||'restore'; $('dDelay').value=s.paste_delay_ms??60;
+    $('dTrailing').checked=!!s.append_trailing_space; $('dFillers').checked=s.filler_removal!==false; $('dWords').value=(s.custom_words||[]).join('\n');
+    $('dOverlayPos').value=s.overlay_position||'bottom'; $('dLive').checked=s.overlay_live!==false; $('dSounds').checked=!!s.dictation_sounds;
+    $('dAlwaysOn').checked=!!s.dictation_always_on; $('dUnload').value=s.model_unload_minutes??5; $('dHistory').checked=s.dictation_history!==false;
+    selEngine=s.dictation_engine||'parakeet-v3'; loadEngines(); loadHandy(); validateDictHotkey();
+    $('setLanguage').value=s.default_language||'en'; $('setHistoryLimit').value=s.history_limit||20;
+    $('hotkeyInput').value=prettyHotkey(s.hotkey||'<ctrl>+<alt>+r').toLowerCase(); $('cancelHotkeyInput').value=prettyHotkey(s.cancel_hotkey||'<esc>').toLowerCase();
+    if(!running){ selModel=s.default_model||'small'; if(mode==='live'&&!MODELS.find(m=>m.id===selModel).live) selModel='small'; refreshModels(); if(s.default_language) $('language').value=s.default_language; }
+    renderModels($('setModels'),'setmodel',null,false); showWarn($('hotkeyWarning'),d.hotkey_warning); showWarn($('cancelHotkeyWarning'),d.cancel_hotkey_warning); refreshHotkeyUI();
+  }catch(e){}
+  try{ const a=await J(await fetch('/autostart')); if(a.ok) $('setAutostart').checked=!!a.enabled; }catch(e){}
+}
+function setTab(tab){ ['general','dictation','transcription','storage','about'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
+  document.querySelectorAll('#settingsTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab))); }
+document.querySelectorAll('#settingsTabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$('settingsSave').onclick=async()=>{
+  const hk=toHotkeyTag($('hotkeyInput').value), chk=toHotkeyTag($('cancelHotkeyInput').value);
+  const picked=document.querySelector('#setModels input:checked'); const defModel=picked?picked.value:(currentSettings.default_model||'small');
+  const dk=toHotkeyTag($('dHotkey').value);
+  const patch={dictation_enabled:$('dEnabled').checked, dictation_hotkey:dk||currentSettings.dictation_hotkey, dictation_mode:$('dMode').value,
+    dictation_hold_ms:parseInt($('dHoldMs').value,10)||300, dictation_engine:selEngine, dictation_language:$('dLanguage').value,
+    paste_method:$('dPasteMethod').value, clipboard_handling:$('dClipboard').value, paste_delay_ms:Math.max(0,parseInt($('dDelay').value,10)||0),
+    append_trailing_space:$('dTrailing').checked, filler_removal:$('dFillers').checked,
+    custom_words:$('dWords').value.split('\n').map(x=>x.trim()).filter(Boolean),
+    overlay_position:$('dOverlayPos').value, overlay_live:$('dLive').checked, dictation_sounds:$('dSounds').checked,
+    dictation_always_on:$('dAlwaysOn').checked, model_unload_minutes:Math.max(0,parseInt($('dUnload').value,10)||0), dictation_history:$('dHistory').checked,
+    auto_save_txt:$('setAutoSaveTxt').checked, save_audio:$('setSaveAudio').checked, auto_ai_clean:$('setAutoClean').checked,
+    push_to_talk:$('setPushToTalk').checked, speaker_labels:$('setSpeakerLabels').checked, default_model:defModel, default_language:$('setLanguage').value,
+    hotkey:hk||currentSettings.hotkey, cancel_hotkey:chk||currentSettings.cancel_hotkey, history_limit:parseInt($('setHistoryLimit').value,10)||20};
+  try{ const d=await J(await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}));
+    if(d.ok){ currentSettings=d.settings; showWarn($('hotkeyWarning'),d.hotkey_warning); showWarn($('cancelHotkeyWarning'),d.cancel_hotkey_warning); refreshHotkeyUI(); }
+    await fetch('/autostart',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('setAutostart').checked})});
+    $('settingsSavedHint').textContent='Saved'; setTimeout(()=>$('settingsSavedHint').textContent='',1600);
+  }catch(e){ $('settingsSavedHint').textContent='Could not save'; }
+};
+$('openAppData').onclick=()=>fetch('/open-folder/appdata',{method:'POST'});
+$('openDocuments').onclick=()=>fetch('/open-folder/documents',{method:'POST'});
+
+/* ---- dictation engines + Handy import ---- */
+let selEngine='parakeet-v3', enginePoll=null;
+async function loadEngines(){
+  let d; try{ d=await J(await fetch('/dictation/status')); }catch(e){ return; } if(!d.ok) return;
+  const host=$('dEngines'); host.innerHTML='';
+  d.engines.forEach(e=>{
+    const input=el('input',{type:'radio',name:'dengine',value:e.id}); input.checked=e.id===selEngine; input.disabled=!e.available;
+    input.onchange=()=>{ selEngine=e.id; };
+    let st;
+    if(!e.available) st=el('span',{class:'st',text:'Not in this install'});
+    else if(e.job==='downloading') st=el('span',{class:'st',text:'Downloading…'});
+    else if(e.cached) st=el('span',{class:'st ready',text:'Ready'});
+    else st=el('button',{class:'btn sm',text:e.id==='parakeet-v3'?'Download (650 MB)':'Download',onclick:async ev=>{ ev.preventDefault(); ev.stopPropagation();
+      await fetch('/dictation/engine/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:e.id})}); loadEngines(); }});
+    if(e.job&&e.job.startsWith('error')) st=el('span',{class:'st',style:'color:var(--warn-text)',text:'Download failed — check your connection',title:e.job});
+    host.append(el('label',{class:'engine'},input,el('div',{class:'main'},el('b',{text:e.label+(e.id==='parakeet-v3'?'  ·  recommended':'')}),el('div',{class:'d',text:e.desc}),el('div',{class:'l',text:e.languages})),st));
+  });
+  const anyDl=d.engines.some(e=>e.job==='downloading');
+  if(anyDl&&!enginePoll) enginePoll=setInterval(loadEngines,2000); if(!anyDl&&enginePoll){ clearInterval(enginePoll); enginePoll=null; }
+  const using=d.using; const want=d.engines.find(e=>e.id===selEngine);
+  $('dState').textContent = d.available ? (using&&using!==selEngine?`Until ${want?want.label:selEngine} is downloaded, Whisper Base is used.`:'') : 'Dictation runs in the desktop app (tray + hotkey).';
+}
+async function loadHandy(){
+  let d; try{ d=await J(await fetch('/handy/detect')); }catch(e){ return; }
+  $('handyRunning').classList.toggle('hidden', !(d.found&&d.running));
+  $('handyBox').classList.toggle('hidden', !d.found);
+  if(d.found) $('handyText').textContent=`Handy is installed on this PC${d.history_entries?` with ${d.history_entries} saved dictations`:''}. Bring over your hotkey, hold/tap behaviour, paste options, words and history.`;
+}
+$('handyImport').onclick=async()=>{
+  const b=$('handyImport'); b.disabled=true; b.textContent='Importing…';
+  try{ const r=await fetch('/handy/import',{method:'POST'}); const d=await J(r);
+    if(d.ok){ toast(`Imported settings${d.imported?` and ${d.imported} dictation${d.imported===1?'':'s'}`:''}`); await loadSettingsUI(); refreshCount(); }
+    else toast(d.error||'Could not import'); }catch(e){ toast('Could not import'); }
+  b.disabled=false; b.textContent='Import my Handy settings and history';
+};
+
+/* ---------------------------------------------------------------- devices -- */
+(async function loadDevices(){
+  try{ const d=await J(await fetch('/devices')); if(!d.ok) return;
+    (d.loopback||[]).forEach(x=>$('device').append(el('option',{value:x.index,text:x.name.replace(/ \[Loopback\]$/,'')})));
+    (d.inputs||[]).forEach(x=>$('micDevice').append(el('option',{value:x.index,text:x.name})));
   }catch(e){}
 })();
+
+/* Attach to a session that's already running — started with the global hotkey or
+   tray while this window was closed, hidden, or sitting idle. Checked on load and
+   then every 2 s while idle, so the window never disagrees with what's recording. */
+async function attachIfActive(){
+  if(running) return;
+  try{ const d=await J(await fetch('/status'));
+    if(d.active && !running){ const live=d.status==='listening'; beginRun(live?'live':'file');
+      setRunState(live?'Recording':d.status, live?'live':'busy'); startTimer((d.elapsed||0)*1000); connect(); }
+  }catch(e){}
+}
+attachIfActive(); if(!DEMO) setInterval(attachIfActive,2000);
+
+/* ---------------------------------------------------------------- boot ----- */
+refreshModels(); loadSettingsUI(); refreshCount(); setView('record');
+if(DEMO){ const p=new URLSearchParams(location.search).get('demo'); const go=(x)=>setTimeout(x,300);
+  if(p==='live'||p==='done'){ go(()=>startLive()); }
+  if(p==='library'){ go(()=>setView('library')); }
+  if(p==='detail'){ go(()=>{ setView('library'); openDetail(HIST[0]?.session_id||'2026-11-21_09-02-11_aaaaaa'); }); }
+  if(p==='settings'){ go(()=>setView('settings')); }
+  if(p==='file'){ go(()=>setMode('file')); }
+  if(p==='light'){ applyTheme('light'); }
+}
 </script>
 </body>
 </html>

@@ -27,7 +27,7 @@ import uuid
 import wave
 import webbrowser
 
-# In windowed (no-console) builds, stdout/stderr are None — give them a sink so
+# In windowed (no-console) builds, stdout/stderr are None â€” give them a sink so
 # print() and Flask/werkzeug logging never crash the app.
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w")
@@ -35,14 +35,15 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
 import numpy as np
-import webrtcvad
 from flask import Flask, Response, jsonify, request, send_file
 
 from transcribe import (
-    AudioCapture, TARGET_RATE, FRAME_MS, FRAME_SAMPLES, MAX_PHRASE_S,
-    MIN_PHRASE_MS, SILENCE_TAIL_MS, PREROLL_MS, normalize_gain,
+    AudioCapture, TARGET_RATE, normalize_gain,
     list_loopback_devices, list_input_devices,
 )
+from pipeline import (Segmenter, transcribe_group, MAX_GROUP_PHRASES,
+                      MAX_GROUP_S)
+from vad import make_vad
 
 try:
     import noisereduce as nr
@@ -62,13 +63,6 @@ try:
 except Exception:
     _HAVE_LLAMA = False
 
-# Phrases Whisper notoriously emits on silence/noise — drop if a whole line.
-_HALLUCINATIONS = {
-    "you", "thank you", "thanks", "thanks for watching",
-    "thank you for watching", "thank you very much", "bye", "okay", "ok",
-    "the", "yeah", "so", "uh", "um", "subscribe",
-}
-
 # When frozen by PyInstaller, data files live under sys._MEIPASS.
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.dirname(os.path.abspath(sys.executable)) if getattr(
@@ -84,6 +78,20 @@ def model_location(name):
     (which makes faster-whisper download it on first use)."""
     local = resource_path(os.path.join("models", f"faster-whisper-{name}"))
     return local if os.path.isdir(local) else name
+
+
+def model_is_cached(name):
+    """True if this model loads without a network download (bundled, or already
+    in the Hugging Face cache). Lets the UI say "downloading" instead of looking
+    frozen the first time a big model such as Turbo (~1.6 GB) is picked."""
+    if os.path.isdir(resource_path(os.path.join("models", f"faster-whisper-{name}"))):
+        return True
+    try:
+        from faster_whisper.utils import download_model
+        download_model(name, local_files_only=True)
+        return True
+    except Exception:
+        return False
 
 
 def _real_documents_dir():
@@ -140,13 +148,37 @@ DEFAULT_SETTINGS = {
     "default_language": "en",
     "history_limit": 20,       # how many past sessions to keep in the History list
     "auto_save_txt": True,     # write the .txt export to Documents automatically after every recording
+    "speaker_labels": True,    # prefix exports with "You:" / "Remote:" when a recording captured both sides
+    # ---- dictation (press a hotkey, speak, text is pasted into the focused app) ----
+    "dictation_enabled": True,
+    "dictation_hotkey": "<ctrl>+<alt>+<space>",
+    "dictation_mode": "hold_or_toggle",   # hold_or_toggle | hold | toggle
+    "dictation_hold_ms": 300,             # held at least this long = push-to-talk, shorter = tap to toggle
+    "dictation_engine": "parakeet-v3",    # parakeet-v3 | tiny | base | small | turbo
+    "dictation_language": "",             # Whisper engines only; "" = auto-detect
+    "dictation_mic": "",                  # "" = Windows default input
+    "dictation_always_on": False,         # keep the mic open so the first word is never clipped
+    "dictation_sounds": False,
+    "dictation_history": True,            # save dictations to the Library
+    "dictation_history_limit": 50,
+    "overlay_position": "bottom",         # bottom | top | none
+    "overlay_live": True,                 # show words as you speak (Parakeet)
+    "paste_method": "ctrl_v",             # ctrl_v | ctrl_shift_v | type
+    "clipboard_handling": "restore",      # restore = put your old clipboard back | copy = leave the text there
+    "paste_delay_ms": 60,
+    "append_trailing_space": False,
+    "filler_removal": True,
+    "custom_fillers": [],
+    "custom_words": [],                   # spellings to enforce: names, jargon
+    "word_correction_threshold": 0.18,
+    "model_unload_minutes": 5,            # free the Parakeet model after this much idle time (0 = never)
 }
 _settings_lock = threading.Lock()
 
 # Common OS/browser shortcuts that must never be a GLOBAL hotkey: the listener
 # fires regardless of which window has focus, so e.g. picking Ctrl+R (browser
 # refresh) will silently stop a recording the moment the user reflexively
-# refreshes their meeting tab. This is what actually happened once already —
+# refreshes their meeting tab. This is what actually happened once already â€”
 # see the 74s/2-line truncated session from 2026-07-28.
 _MODIFIER_NAMES = {"ctrl", "alt", "shift", "cmd"}
 RISKY_HOTKEYS = {
@@ -181,7 +213,7 @@ def hotkey_risk(combo):
     if not parts:
         return None
     if not any(p in _MODIFIER_NAMES for p in parts):
-        return "No Ctrl/Alt/Shift — this would trigger during ordinary typing."
+        return "No Ctrl/Alt/Shift â€” this would trigger during ordinary typing."
     key_set = frozenset(parts)
     for risky, label in RISKY_HOTKEYS.items():
         if frozenset(_hotkey_parts(risky)) == key_set:
@@ -227,6 +259,25 @@ def mmss(seconds):
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+def speaker_text(lines, labels=True):
+    """Plain-text transcript. With labels, consecutive lines by the same
+    speaker become one paragraph: 'You: ...' / 'Remote: ...'. Without them (or
+    when no line carries a speaker) it's one phrase per line, as before."""
+    if not (labels and any(ln.get("speaker") for ln in lines)):
+        return "".join(ln["text"] + "\n" for ln in lines)
+    out, cur, buf = [], None, []
+    for ln in lines:
+        spk = ln.get("speaker") or cur or "Remote"
+        if spk != cur and buf:
+            out.append(f"{cur}: {' '.join(buf)}")
+            buf = []
+        cur = spk
+        buf.append(ln["text"])
+    if buf:
+        out.append(f"{cur}: {' '.join(buf)}")
+    return "\n\n".join(out) + "\n"
+
+
 def safe_stem(filename):
     stem = os.path.splitext(os.path.basename(filename))[0]
     keep = "".join(c if c.isalnum() or c in " -_" else "_" for c in stem)
@@ -235,7 +286,7 @@ def safe_stem(filename):
 
 # Temp area for uploaded media. Per-process so two running instances can't wipe
 # each other's folder; cleared on startup AND on exit so nothing the user
-# transcribes is ever left behind — core to the privacy promise.
+# transcribes is ever left behind â€” core to the privacy promise.
 UPLOAD_DIR = os.path.join(tempfile.gettempdir(),
                           f"meet_transcriber_uploads_{os.getpid()}")
 
@@ -329,7 +380,8 @@ def _write_transcript(session_id, transcript):
 
 
 def save_session_cache(session_id, lines, kind, file_prefix, model_name, language,
-                       translate, source_name, audio_path, clean_text, clean_engine):
+                       translate, source_name, audio_path, clean_text, clean_engine,
+                       created_at=None):
     """Persist one finished session to the local cache and update the index.
     Called once per session, from _finalize() -- this (not Documents\\Meet
     Transcriber) is now the source of truth for the History list."""
@@ -342,7 +394,7 @@ def save_session_cache(session_id, lines, kind, file_prefix, model_name, languag
         "language": language,
         "translate": bool(translate),
         "source_name": source_name,
-        "created_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "created_at": created_at or dt.datetime.now().isoformat(timespec="seconds"),
         "duration_s": round(lines[-1]["end"], 1) if lines and "end" in lines[-1] else None,
         "lines": lines,
         "has_audio": has_audio,
@@ -361,21 +413,39 @@ def save_session_cache(session_id, lines, kind, file_prefix, model_name, languag
         "source_name": source_name,
         "has_audio": has_audio,
         "has_clean": bool(clean_text),
+        "model": model_name,
+        "speakers": any(ln.get("speaker") for ln in lines),
+        "preview": " ".join(ln["text"] for ln in lines)[:220],   # History search
         "exported": {},   # {"txt": "<saved filename>", ...} once each kind is exported
     }
     entries.insert(0, entry)
 
     settings = load_settings()
-    limit = max(1, int(settings.get("history_limit") or DEFAULT_SETTINGS["history_limit"]))
-    entries = entries[:limit]
+    # Meetings and dictations are limited separately: a day of dictating must not push your
+    # meetings out of the Library (dictations are many and tiny).
+    lim_meet = max(1, int(settings.get("history_limit") or DEFAULT_SETTINGS["history_limit"]))
+    lim_dict = max(1, int(settings.get("dictation_history_limit") or DEFAULT_SETTINGS["dictation_history_limit"]))
+    kept_entries, n_meet, n_dict = [], 0, 0
+    for e in sorted(entries, key=lambda e: e.get("created_at", ""), reverse=True):
+        if e.get("kind") == "dictation":
+            n_dict += 1
+            if n_dict <= lim_dict:
+                kept_entries.append(e)
+        else:
+            n_meet += 1
+            if n_meet <= lim_meet:
+                kept_entries.append(e)
+    entries = kept_entries
 
-    # Cap how many entries still keep a cached .wav -- audio is the disk-heavy
-    # artifact (~2MB/min); older entries keep their transcript, lose the audio.
-    kept_audio = 0
+    # Cap how many entries still keep a cached .wav -- audio is the disk-heavy artifact
+    # (~2MB/min); older entries keep their transcript, lose the audio.
+    audio_seen = {"meeting": 0, "dictation": 0}
+    audio_cap = {"meeting": _AUDIO_RETENTION, "dictation": 30}
     for e in entries:
         if e.get("has_audio"):
-            kept_audio += 1
-            if kept_audio > _AUDIO_RETENTION:
+            grp = "dictation" if e.get("kind") == "dictation" else "meeting"
+            audio_seen[grp] += 1
+            if audio_seen[grp] > audio_cap[grp]:
                 stale = os.path.join(_sessions_root(), e["session_id"], "audio.wav")
                 if os.path.exists(stale):
                     try:
@@ -477,12 +547,12 @@ class SessionMixin:
         the user explicitly exports a session (see /session/<id>/export/<kind>)."""
         time.sleep(0.6)   # let any in-flight segment drain
         if getattr(self, "_discard", False):
-            # Cancelled (e.g. the cancel hotkey) — throw away everything, save nothing.
+            # Cancelled (e.g. the cancel hotkey) â€” throw away everything, save nothing.
             self._discard_audio()
             self._set_status("stopped", {"count": 0, "cancelled": True})
             return
         if not self.lines:
-            # Nothing was transcribed — don't cache a near-silent recording either.
+            # Nothing was transcribed â€” don't cache a near-silent recording either.
             self._discard_audio()
             self._set_status("stopped", {"count": 0, "empty": True})
             return
@@ -536,9 +606,9 @@ class SessionMixin:
 
 
 class Session(SessionMixin):
-    """One live transcription run: capture -> VAD -> Whisper -> subscribers."""
+    """One live transcription run: capture -> Segmenter -> Whisper -> subscribers."""
 
-    def __init__(self, model_name, language, use_mic, denoise=True,
+    def __init__(self, model_name, language, use_mic, denoise=False,
                  loopback_index=None, mic_index=None, translate=False):
         self._init_shared()
         settings = load_settings()
@@ -553,13 +623,15 @@ class Session(SessionMixin):
         self.auto_clean = bool(settings.get("auto_ai_clean", False))
         self._wav = None
         self.cap = None
+        self._worker = None
         self.rec_start = None           # monotonic clock at first "listening"
         threading.Thread(target=self._run, daemon=True).start()
 
     # ---- main pipeline -------------------------------------------------
     def _run(self):
         try:
-            self._set_status("loading model")
+            self._set_status("downloading model" if not model_is_cached(self.model_name)
+                             else "loading model")
             model = get_model(self.model_name)
 
             self._set_status("opening audio")
@@ -569,8 +641,9 @@ class Session(SessionMixin):
             self.cap.start()
 
             seg_q = queue.Queue()
-            threading.Thread(target=self._transcribe_worker,
-                             args=(model, seg_q), daemon=True).start()
+            self._worker = threading.Thread(target=self._transcribe_worker,
+                                            args=(model, seg_q), daemon=True)
+            self._worker.start()
 
             if self.save_audio:
                 self.audio_path = os.path.join(
@@ -583,15 +656,10 @@ class Session(SessionMixin):
             self.rec_start = time.monotonic()
             self._set_status("listening")
 
-            vad = webrtcvad.Vad(1)          # gentler: keeps quiet/short words
-            preroll_n = max(1, PREROLL_MS // FRAME_MS)
-            preroll = []                     # ring buffer of recent frames
-            collected = []
-            speech_started = False
-            trailing_silence = 0
-            phrase_start = 0.0
-            last_speech = 0.0
+            segmenter = Segmenter(make_vad(), has_mic=self.use_mic)
             peak = 0.0                       # loudest sample seen (no-audio check)
+            lv_you = lv_rem = 0.0            # loudest per-source level since the last "levels" event
+            last_lv = 0.0
             warned = False
             sys_audio_warned = False
             mic_warned = False
@@ -599,10 +667,17 @@ class Session(SessionMixin):
 
             while not self._stop.is_set():
                 try:
-                    frame = self.cap.out_q.get(timeout=0.5)
+                    item = self.cap.out_q.get(timeout=0.5)
                 except queue.Empty:
                     continue
+                frame = item[0]
                 now = time.monotonic() - self.rec_start
+                lv_you, lv_rem = max(lv_you, item[1]), max(lv_rem, item[2])
+                if now - last_lv >= 0.25:
+                    self._emit({"type": "levels", "you": round(lv_you, 4),
+                                "remote": round(lv_rem, 4)})
+                    lv_you = lv_rem = 0.0
+                    last_lv = now
 
                 # If we've been listening a while and the captured signal is
                 # essentially silent, warn the user (common Bluetooth-headset
@@ -644,38 +719,27 @@ class Session(SessionMixin):
                         self._emit({"type": "notice", "msg": msg})
                         _notify_tray(msg)
                         mic_warned = True
-                pcm16 = (frame * 32767).astype(np.int16).tobytes()
+
                 if self._wav is not None:
-                    self._wav.writeframes(pcm16)   # record the whole session, not just speech
-                is_speech = vad.is_speech(pcm16, TARGET_RATE)
+                    self._wav.writeframes(
+                        (frame * 32767).astype(np.int16).tobytes())   # whole session, not just speech
+                for phrase in segmenter.push(item):
+                    seg_q.put(phrase)
 
-                if is_speech:
-                    if not speech_started:
-                        # Prepend recent pre-roll so the first word isn't clipped.
-                        collected = list(preroll)
-                        phrase_start = max(0.0, now - len(preroll) * FRAME_MS / 1000.0)
-                    collected.append(frame)
-                    speech_started = True
-                    trailing_silence = 0
-                    last_speech = now
-                elif speech_started:
-                    collected.append(frame)
-                    trailing_silence += FRAME_MS
-                else:
-                    preroll.append(frame)
-                    if len(preroll) > preroll_n:
-                        preroll.pop(0)
-
-                dur_s = len(collected) * FRAME_MS / 1000.0
-                if speech_started and (trailing_silence >= SILENCE_TAIL_MS
-                                       or dur_s >= MAX_PHRASE_S):
-                    if dur_s * 1000 >= MIN_PHRASE_MS:
-                        seg_q.put((np.concatenate(collected),
-                                   phrase_start, last_speech))
-                    collected = []
-                    speech_started = False
-                    trailing_silence = 0
-                    preroll = []
+            # Stop pressed mid-sentence: hand over the phrase still being
+            # spoken, then wait for the recogniser to finish everything queued.
+            # (Previously the pending phrase was dropped and finalize only
+            # waited 0.6 s, so the last sentence of a meeting could vanish.)
+            if not getattr(self, "_discard", False):
+                for phrase in segmenter.flush():
+                    seg_q.put(phrase)
+            seg_q.put(None)
+            if self.cap:
+                self.cap.stop()
+                self.cap = None
+            if not seg_q.empty() and not getattr(self, "_discard", False):
+                self._set_status("transcribing")
+            self._worker.join(timeout=180)
         except Exception as e:
             self._set_status(f"error: {e}")
             return
@@ -692,64 +756,60 @@ class Session(SessionMixin):
 
     def _transcribe_worker(self, model, seg_q):
         prev_text = ""
-        while not self._stop.is_set() or not seg_q.empty():
-            try:
-                audio, start, end = seg_q.get(timeout=0.5)
-            except queue.Empty:
-                if self._stop.is_set():
-                    break
-                continue
-
-            # Energy gate: skip near-silent segments so Whisper can't
-            # hallucinate filler ("You", "Thank you") between real speech.
-            rms = float(np.sqrt(np.mean(audio ** 2))) if len(audio) else 0.0
-            if rms < 0.004:
-                continue
-
-            # Clean up the audio before recognition: optional noise reduction,
-            # then auto-gain so faint remote speakers are loud enough to hear.
-            if self.denoise:
+        nr_mod = nr if _HAVE_NR else None
+        pending = None          # a phrase pulled while grouping that didn't fit the group
+        done = False
+        while not done:
+            ph = pending if pending is not None else seg_q.get()
+            pending = None
+            if ph is None:
+                break
+            # If the recogniser is behind, decode the waiting phrases together:
+            # Whisper costs ~the same for 1 s as for 25 s of audio, so this is
+            # what keeps a fast back-and-forth from lagging further and further.
+            batch, total = [ph], len(ph.audio) / TARGET_RATE
+            while len(batch) < MAX_GROUP_PHRASES:
                 try:
-                    audio = nr.reduce_noise(y=audio, sr=TARGET_RATE,
-                                            stationary=False).astype(np.float32)
-                except Exception:
-                    pass
-            audio = normalize_gain(audio)
-
-            # Feed the tail of the previous line as context (better accuracy,
-            # fewer fragmented mis-hears) without full conditioning loops.
-            prompt = prev_text[-200:] if prev_text else None
-            segments, _ = model.transcribe(
-                audio, language=self.language, task=self.task, beam_size=5,
-                vad_filter=False, condition_on_previous_text=False,
-                initial_prompt=prompt, no_speech_threshold=0.6,
-                compression_ratio_threshold=2.4, log_prob_threshold=-1.0)
-            # Keep only confident segments (drops low-quality hallucinations).
-            kept = [s.text.strip() for s in segments
-                    if getattr(s, "no_speech_prob", 0.0) < 0.6
-                    and getattr(s, "avg_logprob", 0.0) > -1.1]
-            text = " ".join(kept).strip()
-            # Drop lone filler phrases that Whisper emits on silence/noise.
-            if text.lower().strip(" .!,") in _HALLUCINATIONS:
-                text = ""
-            if text:
+                    nxt = seg_q.get_nowait()
+                except queue.Empty:
+                    break
+                if nxt is None:
+                    done = True
+                    break
+                dur = len(nxt.audio) / TARGET_RATE
+                if total + dur > MAX_GROUP_S:
+                    pending = nxt
+                    break
+                batch.append(nxt)
+                total += dur
+            if getattr(self, "_discard", False):
+                continue                      # cancelled: drain without recognising
+            for p, text in transcribe_group(
+                    model, batch, language=self.language, task=self.task,
+                    prev_text=prev_text, denoise=self.denoise, nr=nr_mod):
+                if not text:
+                    continue
                 prev_text = (prev_text + " " + text).strip()
                 self._idx += 1
                 wall = dt.datetime.now().strftime("%H:%M:%S")
-                line = {"idx": self._idx, "start": round(start, 3),
-                        "end": round(end, 3), "text": text, "wall": wall}
+                line = {"idx": self._idx, "start": round(p.start, 3),
+                        "end": round(p.end, 3), "text": text, "wall": wall,
+                        "speaker": p.speaker}
                 self.lines.append(line)
                 self._emit({"type": "line", **line})
+
 
 class FileSession(SessionMixin):
     """Transcribe an uploaded media file locally, then delete the upload."""
 
     kind = "file"
 
-    def __init__(self, file_path, orig_name, model_name, language, denoise=True,
-                 translate=False):
+    def __init__(self, file_path, orig_name, model_name, language, denoise=False,
+                 translate=False, keep_source=False, speaker_hint=None):
         self._init_shared()
         self.file_path = file_path
+        self.keep_source = keep_source        # re-runs read a cached .wav we must not delete
+        self.speaker_hint = speaker_hint or []  # earlier lines: carry "You"/"Remote" over by time overlap
         self.orig_name = orig_name
         self.out_prefix = "transcript_" + safe_stem(orig_name)
         self.model_name = model_name
@@ -758,9 +818,18 @@ class FileSession(SessionMixin):
         self.task = "translate" if translate else "transcribe"
         threading.Thread(target=self._run, daemon=True).start()
 
+    def _speaker_for(self, start, end):
+        best, who = 0.0, None
+        for h in self.speaker_hint:
+            o = min(end, h.get("end", 0)) - max(start, h.get("start", 0))
+            if o > best and h.get("speaker"):
+                best, who = o, h["speaker"]
+        return who
+
     def _run(self):
         try:
-            self._set_status("loading model")
+            self._set_status("downloading model" if not model_is_cached(self.model_name)
+                             else "loading model")
             model = get_model(self.model_name)
 
             self._set_status("transcribing")
@@ -778,7 +847,9 @@ class FileSession(SessionMixin):
 
             segments, _ = model.transcribe(
                 source, language=self.language, task=self.task, beam_size=5,
-                vad_filter=True, condition_on_previous_text=True,
+                # No cross-segment conditioning: measured ~1.8x faster on real audio
+                # with no accuracy difference, and it avoids repetition loops.
+                vad_filter=True, condition_on_previous_text=False,
                 no_speech_threshold=0.6)
 
             for s in segments:
@@ -790,18 +861,21 @@ class FileSession(SessionMixin):
                 self._idx += 1
                 line = {"idx": self._idx, "start": round(s.start, 3),
                         "end": round(s.end, 3), "text": text,
-                        "wall": mmss(s.start)}
+                        "wall": mmss(s.start),
+                        "speaker": self._speaker_for(s.start, s.end)}
                 self.lines.append(line)
                 self._emit({"type": "line", **line})
         except Exception as e:
             self._set_status(f"error: {e}")
             return
         finally:
-            # Privacy: remove the uploaded media as soon as we're done with it.
-            try:
-                os.remove(self.file_path)
-            except Exception:
-                pass
+            # Privacy: remove the uploaded media as soon as we're done with it
+            # (but never a session's own cached recording on a re-run).
+            if not self.keep_source:
+                try:
+                    os.remove(self.file_path)
+                except Exception:
+                    pass
 
         self._finalize()
 
@@ -826,11 +900,20 @@ def devices():
     return jsonify({"ok": True, "devices": loop, "loopback": loop, "inputs": mics})
 
 
-def start_live_session(model="small", language=None, mic=True, denoise=True,
+def start_live_session(model=None, language=None, mic=True, denoise=False,
                        device=None, micDevice=None, translate=False):
     """Shared start logic used by the /start route, the tray menu, and the
     global hotkey. Returns (ok: bool, error: str|None)."""
     global session
+    settings = load_settings()
+    # Hotkey / tray starts pass no arguments: honour the user's saved defaults.
+    # Turbo can't keep up live on most laptops, so it falls back to Small here.
+    if model is None:
+        model = settings.get("default_model") or "small"
+    if model == "turbo":
+        model = "small"
+    if language is None:
+        language = settings.get("default_language") or None
     with lock:
         if session and not session._stop.is_set() and session.status != "stopped":
             return False, "already running"
@@ -857,7 +940,7 @@ def stop_current_session():
 
 def cancel_current_session():
     """Discard the in-progress recording (transcript + audio) without saving
-    anything — used by the cancel hotkey (default Escape)."""
+    anything â€” used by the cancel hotkey (default Escape)."""
     if session and not session._stop.is_set():
         session.stop(discard=True)
         return True, None
@@ -869,7 +952,8 @@ def current_status():
     if not session:
         return "idle", False
     s = session.status
-    active = s in ("listening", "transcribing", "opening audio", "loading model")
+    active = s in ("listening", "transcribing", "opening audio", "loading model",
+                   "downloading model")
     return s, active
 
 
@@ -878,7 +962,7 @@ def start():
     data = request.get_json(force=True) or {}
     ok, err = start_live_session(
         model=data.get("model", "small"), language=data.get("language"),
-        mic=data.get("mic", True), denoise=data.get("denoise", True),
+        mic=data.get("mic", True), denoise=data.get("denoise", False),
         device=data.get("device"), micDevice=data.get("micDevice"),
         translate=data.get("translate", False))
     if not ok:
@@ -970,18 +1054,28 @@ def _export_session_file(session_id, kind, t=None, entries=None):
         fname = f"{prefix}_{session_id}.txt"
         path = os.path.join(dpath, fname)
         with open(path, "w", encoding="utf-8") as f:
-            for ln in t["lines"]:
-                f.write(ln["text"] + "\n")
+            f.write(speaker_text(t["lines"], load_settings().get("speaker_labels", True)))
 
     elif kind == "srt":
         fname = f"{prefix}_{session_id}.srt"
         path = os.path.join(dpath, fname)
+        labels = load_settings().get("speaker_labels", True)
         with open(path, "w", encoding="utf-8") as f:
             for ln in t["lines"]:
                 f.write(f"{ln['idx']}\n")
                 f.write(f"{srt_timecode(ln['start'])} --> "
                         f"{srt_timecode(ln['end'])}\n")
-                f.write(ln["text"] + "\n\n")
+                spk = ln.get("speaker")
+                f.write((f"{spk}: " if labels and spk else "") + ln["text"] + "\n\n")
+
+    elif kind == "md":
+        fname = f"{prefix}_{session_id}.md"
+        path = os.path.join(dpath, fname)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"# Transcript Â· {t.get('created_at', '')[:16].replace('T', ' ')}\n\n")
+            for ln in t["lines"]:
+                spk = ln.get("speaker")
+                f.write(f"**[{mmss(ln['start'])}]** " + (f"**{spk}:** " if spk else "") + ln["text"] + "\n\n")
 
     elif kind == "audio":
         src = os.path.join(_sessions_root(), session_id, "audio.wav")
@@ -1018,7 +1112,7 @@ def session_export(session_id, kind):
     """Save exactly one file (txt|srt|audio|clean) for this session into
     Documents\\Meet Transcriber -- the explicit, one-kind-at-a-time replacement
     for the old always-bundle-everything behavior."""
-    if kind not in ("txt", "srt", "audio", "clean"):
+    if kind not in ("txt", "srt", "md", "audio", "clean"):
         return "Unknown export kind", 400
     try:
         t = _load_transcript(session_id)
@@ -1052,10 +1146,26 @@ def open_folder(which):
     return jsonify({"ok": True})
 
 
+def dictation_hotkey_warning(data):
+    combo = data.get("dictation_hotkey")
+    parts = _hotkey_parts(combo)
+    if not parts:
+        return "Choose a hotkey for dictation."
+    if frozenset(parts) == frozenset(_hotkey_parts(data.get("hotkey"))):
+        return "Same as the meeting-recording hotkey -- pick a different one."
+    if not any(p in _MODIFIER_NAMES for p in parts):
+        return "No Ctrl/Alt/Shift -- this would trigger during ordinary typing."
+    if all(p in _MODIFIER_NAMES for p in parts):
+        return None      # modifier-only (e.g. Ctrl+Shift) is fine; a different key pressed with it cancels
+    risky = hotkey_risk(combo)
+    return risky
+
+
 def _settings_payload(data):
     return {"ok": True, "settings": data,
             "hotkey_warning": hotkey_risk(data.get("hotkey")),
-            "cancel_hotkey_warning": hotkey_risk(data.get("cancel_hotkey"))}
+            "cancel_hotkey_warning": hotkey_risk(data.get("cancel_hotkey")),
+            "dictation_hotkey_warning": dictation_hotkey_warning(data)}
 
 
 @app.route("/settings", methods=["GET", "POST"])
@@ -1069,6 +1179,13 @@ def settings_route():
                 import desktop
                 desktop.apply_hotkey(data["hotkey"], data["cancel_hotkey"],
                                      data["push_to_talk"])
+            except Exception:
+                pass
+        if any(k.startswith(("dictation_", "overlay_", "model_unload")) or k in ("cancel_hotkey",)
+               for k in patch):
+            try:
+                import desktop
+                desktop.apply_dictation(data)
             except Exception:
                 pass
         return jsonify(_settings_payload(data))
@@ -1126,10 +1243,110 @@ def upload():
             file_path=tmp, orig_name=f.filename,
             model_name=request.form.get("model", "small"),
             language=request.form.get("language") or None,
-            denoise=(request.form.get("denoise", "true") == "true"),
+            denoise=(request.form.get("denoise", "false") == "true"),
             translate=(request.form.get("translate", "false") == "true"),
         )
     return jsonify({"ok": True})
+
+
+@app.route("/session/<session_id>/retranscribe", methods=["POST"])
+def session_retranscribe(session_id):
+    """Second pass over a session's cached audio with a (slower, more accurate)
+    model -- e.g. record live with Small, then polish with Turbo after the call.
+    The result is a new History entry; the original is left untouched, and the
+    You/Remote labels are carried over by time overlap."""
+    global session
+    if not _valid_session_id(session_id):
+        return jsonify({"ok": False, "error": "invalid id"}), 400
+    wav = os.path.join(_sessions_root(), session_id, "audio.wav")
+    if not os.path.isfile(wav):
+        return jsonify({"ok": False, "error": "no audio kept for this session"}), 404
+    try:
+        old = _load_transcript(session_id)
+    except Exception:
+        return jsonify({"ok": False, "error": "not found"}), 404
+    data = request.get_json(silent=True) or {}
+    model = data.get("model") or "turbo"
+    with lock:
+        if session and not session._stop.is_set() and session.status != "stopped":
+            return jsonify({"ok": False, "error": "already running"}), 409
+        label = old.get("source_name") or "Live meeting"
+        session = FileSession(
+            file_path=wav, orig_name=f"{label} ({model})", model_name=model,
+            language=data.get("language") or old.get("language"),
+            denoise=False, translate=bool(old.get("translate")),
+            keep_source=True, speaker_hint=old.get("lines", []))
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- dictation -----
+dictation_ctrl = None            # set by desktop.start(); None when running without the desktop shell
+_ENGINE_JOBS = {}                # engine id -> "downloading" | "done" | "error: ..."
+
+
+@app.route("/dictation/status")
+def dictation_status():
+    import engines
+    s = load_settings()
+    items = []
+    for eid, (label, desc, langs) in engines.ENGINES.items():
+        items.append({"id": eid, "label": label, "desc": desc, "languages": langs,
+                      "available": engines.available(eid), "cached": engines.is_cached(eid) if engines.available(eid) else False,
+                      "job": _ENGINE_JOBS.get(eid)})
+    return jsonify({"ok": True, "available": dictation_ctrl is not None,
+                    "state": dictation_ctrl.state if dictation_ctrl else "unavailable",
+                    "last_text": dictation_ctrl.last_text if dictation_ctrl else "",
+                    "engines": items, "using": (dictation_ctrl._engine_name(s) if dictation_ctrl else None)})
+
+
+@app.route("/dictation/toggle", methods=["POST"])
+def dictation_toggle():
+    if not dictation_ctrl:
+        return jsonify({"ok": False, "error": "Dictation needs the desktop app (tray + hotkey)."}), 400
+    dictation_ctrl.toggle()
+    return jsonify({"ok": True, "state": dictation_ctrl.state})
+
+
+@app.route("/dictation/engine/download", methods=["POST"])
+def dictation_engine_download():
+    import engines
+    eid = (request.get_json(silent=True) or {}).get("engine")
+    if eid not in engines.ENGINES or not engines.available(eid):
+        return jsonify({"ok": False, "error": "That engine isn't available in this install."}), 400
+    if _ENGINE_JOBS.get(eid) == "downloading":
+        return jsonify({"ok": True, "job": "downloading"})
+    _ENGINE_JOBS[eid] = "downloading"
+
+    def work():
+        try:
+            engines.get_engine(eid)
+            _ENGINE_JOBS[eid] = "done"
+        except Exception as e:
+            _ENGINE_JOBS[eid] = f"error: {e}"
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"ok": True, "job": "downloading"})
+
+
+@app.route("/handy/detect")
+def handy_detect():
+    import handy_import
+    return jsonify({"ok": True, **handy_import.detect()})
+
+
+@app.route("/handy/import", methods=["POST"])
+def handy_do_import():
+    import handy_import
+    res = handy_import.import_all(sys.modules[__name__])
+    if res.get("ok"):
+        try:
+            import desktop
+            desktop.apply_hotkey(load_settings()["hotkey"], load_settings()["cancel_hotkey"],
+                                 load_settings()["push_to_talk"])
+            desktop.apply_dictation(load_settings())
+        except Exception:
+            pass
+        res["settings_now"] = load_settings()
+    return jsonify(res), (200 if res.get("ok") else 404)
 
 
 @app.route("/stop", methods=["POST"])
@@ -1177,10 +1394,10 @@ def _strip_preamble(s):
     """Remove the chatty preface/quotes some models add around their output."""
     s = s.strip()
     lines = s.split("\n")
-    if lines and re.match(r"^\s*(here(\s+is|'s|’s)?|sure|okay|ok|the\s+cleaned"
+    if lines and re.match(r"^\s*(here(\s+is|'s|â€™s)?|sure|okay|ok|the\s+cleaned"
                           r"|cleaned\s+transcript).{0,60}:\s*$", lines[0], re.I):
         s = "\n".join(lines[1:]).strip()
-    if len(s) >= 2 and s[0] in '"“' and s[-1] in '"”':
+    if len(s) >= 2 and s[0] in '"â€œ' and s[-1] in '"â€':
         s = s[1:-1].strip()
     return s
 
@@ -1190,7 +1407,7 @@ def ollama_clean(text, model):
         "Clean up this meeting transcript: fix punctuation, capitalization, and "
         "obvious speech-to-text errors, and remove filler words (um, uh, you know). "
         "Keep the original wording and meaning. Do NOT summarize, translate, add, or "
-        "invent anything. Output ONLY the corrected transcript text — no preamble, "
+        "invent anything. Output ONLY the corrected transcript text â€” no preamble, "
         "no explanation, no quotation marks, no markdown.\n\nTRANSCRIPT:\n" + text)
     body = json.dumps({"model": model, "prompt": prompt, "stream": False,
                        "options": {"temperature": 0.1}}).encode("utf-8")
@@ -1205,7 +1422,7 @@ _CLEAN_SYS = (
     "You are a transcript editor. Fix punctuation, capitalization and obvious "
     "speech-to-text errors, and remove filler words (um, uh, you know). Keep the "
     "original wording, language and meaning. Do NOT summarize, translate, add or "
-    "invent anything. Output ONLY the corrected transcript text — no preamble, no "
+    "invent anything. Output ONLY the corrected transcript text â€” no preamble, no "
     "explanation, no quotation marks, no markdown.")
 
 
@@ -1250,7 +1467,7 @@ def _chunks(lines, max_chars=4500):
 def clean_transcript(lines):
     """Clean the transcript with a local LLM via Ollama (CPU-portable, GPU-aware).
     Optionally uses a bundled llama.cpp model if one is present AND the CPU
-    supports it (skipped by default — prebuilt llama.cpp needs AVX2)."""
+    supports it (skipped by default â€” prebuilt llama.cpp needs AVX2)."""
     chunks = _chunks(lines)
     ok, models = ollama_available()
     if ok and models:
@@ -1259,7 +1476,7 @@ def clean_transcript(lines):
             model = models[0]
         cleaned = "\n\n".join(ollama_clean(c, model) for c in chunks).strip()
         if cleaned:
-            return cleaned, f"Ollama · {model}"
+            return cleaned, f"Ollama Â· {model}"
     if _HAVE_LLAMA and os.path.exists(llm_path()):
         try:
             cleaned = "\n\n".join(llama_clean(c) for c in chunks).strip()
@@ -1295,7 +1512,7 @@ def _wait_until_up(timeout=20):
 def main():
     # Self-test: verify bundled deps in the frozen exe, then exit. Results are
     # written to a file (not just printed) because windowed builds have no
-    # stdout to read — see the devnull guard near the top of this file.
+    # stdout to read â€” see the devnull guard near the top of this file.
     if os.environ.get("MEET_SELFTEST"):
         lines = []
         try:
@@ -1310,6 +1527,25 @@ def main():
             except Exception as e:
                 lines.append(f"{mod}: FAIL {e}")
         lines.append(f"llama: have={_HAVE_LLAMA} model={os.path.exists(llm_path())}")
+        try:
+            lines.append(f"vad: {make_vad().name}  (want silero-v6; webrtc means the ONNX asset was not packaged)")
+        except Exception as e:
+            lines.append(f"vad: FAIL {e}")
+        try:
+            import engines
+            lines.append(f"parakeet: package={engines.available(engines.PARAKEET)} downloaded={engines.is_cached(engines.PARAKEET)}")
+            import dictation, paster, overlay, textproc, handy_import  # noqa: F401
+            lines.append("dictation modules: ok")
+            if engines.available(engines.PARAKEET) and engines.is_cached(engines.PARAKEET):
+                import time as _t
+                import numpy as _np
+                _t0 = _t.time()
+                _a = (_np.random.default_rng(0).standard_normal(16000 * 2) * 0.01).astype(_np.float32)
+                _r = engines.get_engine(engines.PARAKEET).transcribe(_a)
+                lines.append(f"parakeet inference: ok ({_t.time() - _t0:.1f}s incl. model load, returned {type(_r).__name__})")
+            lines.append(f"handy: {handy_import.detect()}")
+        except Exception as e:
+            lines.append(f"dictation: FAIL {e}")
         for m in ("tiny", "base", "small"):
             lines.append(f"model {m}: {os.path.isdir(model_location(m))}")
         out_path = os.environ.get("MEET_SELFTEST_OUT") or os.path.join(
@@ -1367,7 +1603,7 @@ if __name__ == "__main__":
     # NOTE: prefer running main.py instead of this file directly. desktop.py
     # does `import app`, which only reuses this same running module (with its
     # live `session` state) if THIS module was itself imported under the name
-    # "app" — i.e. launched via main.py. Running `python app.py` directly
+    # "app" â€” i.e. launched via main.py. Running `python app.py` directly
     # makes desktop.py re-import a second, disconnected copy of this module,
     # so the tray/hotkey would control a different session than the UI.
     main()

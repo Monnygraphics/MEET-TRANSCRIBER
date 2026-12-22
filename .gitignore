@@ -17,3 +17,22 @@ transcript_*.txt
 smoke_test.log
 build_tools/icon_preview.png
 build_tools/exe_icon_check.png
+
+# Stress-suite generated data (regenerate with tests/stress/run_stress.py)
+tests/stress/corpus/
+tests/stress/run.log
+tests/stress/run.err
+tests/stress/results.json
+tests/ui/shots/
+
+# Stress-suite generated data (regenerate with tests/stress/run_stress.py)
+tests/stress/corpus/
+tests/stress/run.log
+tests/stress/run.err
+tests/stress/results.json
+tests/ui/shots/
+
+# Generated test audio and logs (tests/stress/corpus.py makes the audio again)
+tests/stress/corpus/*.wav
+tests/stress/run.*
+tests/ui/shots/

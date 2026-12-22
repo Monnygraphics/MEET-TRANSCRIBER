@@ -13,7 +13,7 @@ HOOKS = os.path.join(ROOT, "build_tools", "hooks")
 # Native + data heavy packages -> grab everything so the frozen app is self-contained.
 # webview/pythonnet/clr_loader power the standalone native desktop window.
 for pkg in ("ctranslate2", "faster_whisper", "av", "tokenizers",
-            "onnxruntime", "pyaudiowpatch", "scipy", "soxr", "noisereduce",
+            "onnxruntime", "onnx_asr", "huggingface_hub", "pyaudiowpatch", "scipy", "soxr", "noisereduce",
             "webview", "pythonnet", "clr_loader", "pystray", "PIL", "pynput"):
     try:
         d, b, h = collect_all(pkg)
@@ -43,7 +43,9 @@ a = Analysis(
     pathex=[ROOT],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports + ["transcribe", "webrtcvad", "_webrtcvad", "desktop", "autostart"],
+    hiddenimports=hiddenimports + ["transcribe", "pipeline", "vad", "webrtcvad", "_webrtcvad",
+                                   "desktop", "autostart", "dictation", "engines", "overlay",
+                                   "paster", "textproc", "handy_import"],
     hookspath=[HOOKS],
     runtime_hooks=[],
     # Exclude torch & friends: noisereduce imports them only inside try/except

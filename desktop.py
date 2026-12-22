@@ -14,6 +14,8 @@ import pystray
 from PIL import Image, ImageDraw
 
 import app as appmod
+import dictation as dictmod
+import engines
 
 HOTKEY = "<ctrl>+<alt>+r"   # overwritten from settings.json in start()
 _hotkey_listener = None
@@ -55,6 +57,10 @@ class State:
     main_visible = True
 
 
+_dict_ctrl = None        # dictation.Dictation, created in start()
+_dict_keys = None        # dictation.DictationHotkey
+
+
 # Shared across the whole process: created once at import time so the
 # tray/hotkey logic (wired up inside desktop.start()) always refers to the
 # same object.
@@ -88,7 +94,7 @@ def _toggle_record():
     if active:
         appmod.stop_current_session()
     else:
-        appmod.start_live_session()   # sensible defaults: small/auto/mic+denoise on
+        appmod.start_live_session()   # uses the saved default accuracy + language, mic on
 
 
 def _quit():
@@ -116,10 +122,15 @@ def _build_tray():
     menu = pystray.Menu(
         pystray.MenuItem(label_show, lambda i: _toggle_show_main(), default=True),
         pystray.MenuItem(label_record, lambda i: _toggle_record()),
+        pystray.MenuItem(lambda item: "Stop dictating" if (_dict_ctrl and _dict_ctrl.state == "recording")
+                         else "Dictate (type by voice)", lambda i: _dict_ctrl and _dict_ctrl.toggle(),
+                         visible=lambda item: bool(_dict_ctrl)),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(lambda item:
                          f"{'Hold' if PUSH_TO_TALK else 'Press'} {_pretty_hotkey()}",
                          None, enabled=False),
+        pystray.MenuItem(lambda item: f"Dictate: {_pretty_hotkey(appmod.load_settings().get('dictation_hotkey'))}",
+                         None, enabled=False, visible=lambda item: bool(_dict_ctrl)),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Quit", lambda i: _quit()),
     )
@@ -159,12 +170,15 @@ def _watch_status():
     while not state.quitting:
         try:
             _, active = appmod.current_status()
+            dictating = bool(_dict_ctrl and _dict_ctrl.state in ("recording", "transcribing"))
             if active != last_active:
-                if state.tray_icon:
-                    state.tray_icon.icon = _ICON_REC if active else _ICON_IDLE
                 if not active:
                     _notify_stopped(appmod.session)
                 last_active = active
+            if state.tray_icon:
+                want = _ICON_REC if (active or dictating) else _ICON_IDLE
+                if state.tray_icon.icon is not want:
+                    state.tray_icon.icon = want
         except Exception:
             pass
         time.sleep(1.0)
@@ -184,6 +198,8 @@ _record_combo = set()
 _cancel_combo = set()
 _record_edge = False
 _cancel_edge = False
+_record_mod_only = False   # e.g. Ctrl+Alt: toggles on RELEASE, and only if nothing else was pressed with it
+_record_armed = False
 
 
 def _pretty_hotkey(combo=None):
@@ -228,16 +244,26 @@ def _parse_combo(kb, combo_str):
 
 def _on_key_press(key):
     global _record_edge, _cancel_edge
+    global _record_armed
     nk = _normalize_key(key)
     _pressed.add(nk)
+    if _record_armed and nk not in _record_combo:
+        _record_armed = False          # another key joined the chord (e.g. AltGr+Q): not our hotkey
     if _record_combo and _record_combo.issubset(_pressed) and not _record_edge:
         _record_edge = True
         if PUSH_TO_TALK:
             _, active = appmod.current_status()
             if not active:
                 appmod.start_live_session()
+        elif _record_mod_only:
+            _record_armed = True           # wait for the release; AltGr is Ctrl+Alt on many layouts
         else:
             _toggle_record()
+    if _dict_keys is not None:
+        try:
+            _dict_keys.on_press(nk, _pressed)
+        except Exception as e:
+            print("dictation hotkey error:", e)
     if _cancel_combo and _cancel_combo.issubset(_pressed) and not _cancel_edge:
         _cancel_edge = True
         _, active = appmod.current_status()
@@ -246,14 +272,22 @@ def _on_key_press(key):
 
 
 def _on_key_release(key):
-    global _record_edge, _cancel_edge
+    global _record_edge, _cancel_edge, _record_armed
     nk = _normalize_key(key)
+    if _record_armed and nk in _record_combo:
+        _record_armed = False
+        _toggle_record()
     if (PUSH_TO_TALK and _record_combo and nk in _record_combo
             and _record_combo.issubset(_pressed)):
         _, active = appmod.current_status()
         if active:
             appmod.stop_current_session()
     _pressed.discard(nk)
+    if _dict_keys is not None:
+        try:
+            _dict_keys.on_release(nk, _pressed)
+        except Exception as e:
+            print("dictation hotkey error:", e)
     if not (_record_combo and _record_combo.issubset(_pressed)):
         _record_edge = False
     if not (_cancel_combo and _cancel_combo.issubset(_pressed)):
@@ -276,6 +310,7 @@ def apply_hotkey(combo, cancel_combo=None, ptt=None):
     listener — called on startup and live from the Settings panel."""
     global HOTKEY, CANCEL_HOTKEY, PUSH_TO_TALK
     global _record_combo, _cancel_combo, _pressed, _record_edge, _cancel_edge
+    global _record_mod_only, _record_armed
     try:
         # Cheap once pynput.keyboard is already imported — this just reuses
         # the cached module rather than re-executing it.
@@ -285,6 +320,9 @@ def apply_hotkey(combo, cancel_combo=None, ptt=None):
     if combo:
         HOTKEY = combo
         _record_combo = _parse_combo(kb, combo)
+        _record_mod_only = bool(_record_combo) and all(
+            k in (kb.Key.ctrl, kb.Key.alt, kb.Key.shift, kb.Key.cmd) for k in _record_combo)
+        _record_armed = False
     if cancel_combo is not None:
         CANCEL_HOTKEY = cancel_combo
         _cancel_combo = _parse_combo(kb, cancel_combo)
@@ -293,6 +331,65 @@ def apply_hotkey(combo, cancel_combo=None, ptt=None):
     _pressed.clear()
     _record_edge = False
     _cancel_edge = False
+
+
+def apply_dictation(settings=None):
+    """(Re)configure dictation from settings -- on startup and live from Settings / Handy import."""
+    if _dict_ctrl is None or _dict_keys is None:
+        return
+    s = settings or appmod.load_settings()
+    kb = _init_pynput_maps()
+    _dict_keys.configure(_parse_combo(kb, s.get("dictation_hotkey")),
+                         _parse_combo(kb, s.get("cancel_hotkey")),
+                         s.get("dictation_mode"), s.get("dictation_hold_ms"),
+                         enabled=bool(s.get("dictation_enabled", True)))
+    _dict_ctrl.configure_mic(s)
+    ov = dictmod.get_overlay()
+    ov.position = s.get("overlay_position", "bottom")
+    ov.live_text = bool(s.get("overlay_live", True))
+
+
+def _notify(msg):
+    try:
+        if state.tray_icon is not None:
+            state.tray_icon.notify(msg, "Local Meet Transcriber")
+    except Exception:
+        pass
+
+
+def _warn_if_handy_running():
+    """Two dictation apps on the same hotkey type every sentence twice -- say so, once."""
+    time.sleep(6)
+    try:
+        import handy_import
+        s = appmod.load_settings()
+        if s.get("dictation_enabled", True) and handy_import.detect()["running"]:
+            _notify("Handy is still running. If it uses the same dictation hotkey, every dictation "
+                    "is typed twice -- quit Handy (and turn off its launch at startup).")
+    except Exception:
+        pass
+
+
+def _preload_and_unload_loop():
+    """Warm the dictation engine so the first press is fast, and free Parakeet's memory when
+    it has been idle for `model_unload_minutes` (it reloads in a couple of seconds)."""
+    time.sleep(3)
+    while not state.quitting:
+        try:
+            s = appmod.load_settings()
+            name = s.get("dictation_engine") or engines.PARAKEET
+            if s.get("dictation_enabled", True) and name == engines.PARAKEET and engines.available(name) \
+                    and engines.is_cached(name) and name not in engines._CACHE:
+                if time.time() - _dict_ctrl.last_used < 60 * max(1, int(s.get("model_unload_minutes") or 5)) \
+                        or _dict_ctrl.last_used == 0:
+                    engines.get_engine(name)
+                    _dict_ctrl.last_used = time.time()
+            mins = int(s.get("model_unload_minutes") or 0)
+            if mins > 0 and _dict_ctrl.state == "idle" and time.time() - _dict_ctrl.last_used > mins * 60:
+                engines.unload(engines.PARAKEET)
+        except Exception:
+            pass
+        time.sleep(20)
 
 
 # --------------------------------------------------------------- setup -----
@@ -313,8 +410,15 @@ def start(main_win, start_hidden=False):
     icon = _build_tray()
     threading.Thread(target=icon.run, daemon=True).start()
     threading.Thread(target=_watch_status, daemon=True).start()
+    global _dict_ctrl, _dict_keys
+    _dict_ctrl = dictmod.Dictation(appmod, notify=_notify)
+    _dict_keys = dictmod.DictationHotkey(_dict_ctrl)
+    appmod.dictation_ctrl = _dict_ctrl
     listener = _start_hotkey()
     apply_hotkey(settings.get("hotkey", HOTKEY),
                 settings.get("cancel_hotkey", CANCEL_HOTKEY),
                 settings.get("push_to_talk", PUSH_TO_TALK))
+    apply_dictation(settings)
+    threading.Thread(target=_preload_and_unload_loop, daemon=True).start()
+    threading.Thread(target=_warn_if_handy_running, daemon=True).start()
     return state
